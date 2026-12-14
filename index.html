@@ -211,12 +211,48 @@ const nodeAt=p=>round(p.z/unit)*stride+round(p.x/unit)
 const pos=i=>({x:i%stride*unit,z:Math.floor(i/stride)*unit})
 let nav,memory,route,lastCell,inspect,focus,stalk=0,scare=0
 let patrolStops,recentStops
+const spawnHistory=new Map()
+function chooseSpawn(){
+ // Measure routes on the same grid used for pursuit, including furniture.
+ const steps=parentNode.fill(-1),start=nodeAt(player)
+ steps[start]=0;frontier[0]=start
+ let tail=1
+ for(let head=0;head<tail;head++){
+  const at=frontier[head]
+  for(const offset of neighbors){
+   const next=at+offset
+   if(nav[next]&&steps[next]<0){
+    steps[next]=steps[at]+1
+    frontier[tail++]=next
+   }
+  }
+ }
+ const first=points.find(p=>p.k==='1'),candidates=[]
+ grid.forEach((row,j)=>[...row].forEach((tile,i)=>{
+  if(tile!=='.'&&tile!=='G')return
+  const p={x:i*cell,z:j*cell}
+  if(dist(player,p)<15||steps[nodeAt(p)]*unit<18||dist(first,p)<7)return
+  // Check the shoulders as well as the centre at corridor corners.
+  for(const side of [-.55,0,.55]){
+   if(clear(player,{x:p.x+side,z:p.z})||clear(player,{x:p.x,z:p.z+side}))return
+  }
+  candidates.push(p)
+ }))
+ const recent=spawnHistory.get(stage)||[]
+ const fresh=candidates.filter(p=>recent.every(q=>dist(p,q)>=5))
+ const pool=fresh.length?fresh:candidates.filter(p=>!recent.length||dist(p,recent[0])>0)
+ if(!pool.length)throw Error('No safe spawn on floor '+stage)
+ const chosen=pool[Math.floor(Math.random()*pool.length)]
+ spawnHistory.set(stage,[chosen,...recent.slice(0,2)])
+ return {...chosen}
+}
 function resetHunt(){
  unit=cell/8;memory=new Map();route=[];lastCell=-1;inspect=focus=0
  nav=new Uint8Array(stride*104)
  for(let i=0;i<nav.length;i++){
   let p=pos(i);nav[i]=+allowed(p.x,p.z)
  }
+ enemy=chooseSpawn()
  recentStops=[]
  patrolStops=[]
  grid.forEach((row,j)=>[...row].forEach((k,i)=>{
@@ -646,7 +682,7 @@ function load(n){
  let label=missions[n][+k-1]?.[0]||({X:roof?'H  탑승':'EXIT  계단 ↑',H:'은신처',I:'물품',S:'',G:''})[k]
  let p={x,z,k,label};points.push(p)
  if(k==='S'){player={x,z};return}
- if(k==='G'){enemy={x,z};return}
+ if(k==='G')return
  let tint=k==='X'?'#79ffb6':k==='H'?'#9eafbb':k==='I'?'#adbfff':'#ffd796'
  sign(x,2.12,z,label,tint,1.62)
  if(k==='X'&&roof){for(let s of [-1,1])box(x+s*.88,.02,z,.21,.04,3,'#ddddaa');box(x,.02,z,1.8,.04,.2,'#ddddaa');return}
