@@ -34,7 +34,16 @@ button{cursor:pointer;background:#c1e7df;color:#071719;border:none;padding:17px 
 footer{position:absolute;bottom:6vh;color:#9faeb1;font-size:14px;line-height:2}
 #hud{padding:5vh 4vw;text-shadow:0 2px 6px #000}#stats{position:absolute;bottom:6vh;left:4vw}#mode{float:right}#hint,#msg,#dot{position:absolute;left:50%;transform:translateX(-50%);text-align:center}#dot{top:50%;height:4px;width:4px;border-radius:50%;background:white}#hint{top:59%;background:#051011c9;padding:9px 14px}#hint:empty{display:none}#msg{bottom:14%;white-space:pre-line;line-height:1.8;font-size:19px}#phone{position:absolute;right:4vw;top:13vh;width:328px;padding:20px;border:4px solid #354546;border-radius:22px;background:#081415f7;line-height:1.8;font-size:14px;max-height:80vh;overflow:auto;pointer-events:auto}
 #phone canvas{margin:12px auto}#log{white-space:pre-line;color:#b9cccc} [hidden]{display:none!important}
-</style>
+#openNotes{position:absolute;right:4vw;top:4vh;border:1px solid #74b7b488;background:#071719cc;color:#aeede4;margin:0;padding:11px 16px;font-size:14px}
+#openNotes:hover,#patches button:hover{background:#21403f;color:white}
+#patches{width:min(620px,90vw);max-height:82vh;background:#081213;color:#edf6f5;border:1px solid #45615e;padding:0;overflow:hidden}
+#patches::backdrop{background:#010508dc}
+#patches header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid #314544}
+#patches button{background:transparent;color:#abe6db;font-size:14px;margin:0;padding:8px}
+#history{overflow:auto;max-height:calc(82vh - 80px);padding:0 26px;scrollbar-color:#426762 #081213}
+#history section{padding:22px 0;border-bottom:1px solid #243839}
+#history h3{margin:8px 0}#history ul{padding-left:20px;line-height:1.75;font-size:15px;color:#c2d2d2;margin:8px 0 0;word-break:keep-all}
+#history li+li{margin-top:6px}</style>
 <body><div id="lens"></div><div id="grain"></div>
 <div id="hud" hidden><b id="mode"></b><b id="zone"></b><h3 id="goal"></h3><div id="dot"></div><div id="hint"></div><div id="msg"></div><div id="stats"></div>
 <div id="phone" hidden><b>센터 내부망　/　안내도</b><canvas id="map" width="270" height="234"></canvas>▲ 현재 위치　◆ 목표　■ 은신처<br>＋ 물품·기록　　계단은 초록색<br><hr><div id="log"></div></div></div>
@@ -564,6 +573,45 @@ function createEffects(ctx){
  return {step,stalker,rasp,event,update,reset(){ambience=4;growl=2;rotorAt=0;previousHold=false}}
 }
 
+</script><dialog id="patches" aria-labelledby="patchHeading"><header><strong id="patchHeading">PULSE　/　패치노트</strong><form method="dialog"><button autofocus>닫기　×</button></form></header><div id="history" tabindex="0"></div></dialog><script>
+const patches=[
+ {version:'0.1.0',date:'2026.12.14',title:'버전 표시와 패치노트',changes:[
+ '시작 화면과 일시정지 화면에서 현재 버전을 확인할 수 있습니다.',
+ '패치노트에서 이전 업데이트를 읽고 Esc로 돌아갈 수 있습니다.'
+ ]},
+ {date:'2026.12.14 22:59 KST',title:'감염체의 시작 위치 변경',changes:[
+ '층에 진입하거나 재시도할 때마다 감염체가 다른 곳에서 출발합니다. 최근 세 번의 시작 위치 주변은 가급적 피합니다.',
+ '감염체는 시작 지점에서 보이지 않고 직선거리 15m, 이동 경로 18m 이상 떨어진 곳에 나타납니다. 첫 목표물과도 7m 이상 거리를 둡니다.'
+ ]},
+ {date:'2026.12.14 22:57 KST',title:'추격 중 성능 개선',changes:[
+ '시설물을 한 번에 묶어 그리고, 화면 밖의 감염체를 그리는 작업을 줄였습니다.',
+ '고해상도 화면과 성능 모드에서도 프레임이 떨어질 때 렌더링 해상도가 자동으로 낮아집니다. P로 성능 모드를 전환할 수 있습니다.'
+ ]},
+ {date:'2026.12.14 22:48 KST',title:'브라우저 탭 아이콘',changes:['탭에서 게임을 찾기 쉽도록 심전도 아이콘을 추가했습니다.']},
+ {date:'2026.12.14 22:47 KST',title:'웹 버전 첫 공개',changes:[
+ '지하 실험실에서 옥상까지 여섯 구역을 탐색하세요. 수집한 기록에 따라 두 가지 결말을 볼 수 있습니다.',
+ '감염체는 복도를 순찰하며 발소리와 호흡, 휴대전화 소리를 추적합니다. 가까워지면 배경음악도 달라집니다.'
+ ]}
+]
+if(typeof module!=='undefined'&&module.exports)module.exports=patches
+else{
+ const dialog=document.getElementById('patches'),openNotes=document.createElement('button')
+ openNotes.id='openNotes'
+ document.getElementById('panel').append(openNotes)
+ openNotes.textContent='v'+patches[0].version+'　 /　패치노트'
+ document.title+=' · v'+patches[0].version
+ openNotes.onclick=()=>{dialog.showModal();document.getElementById('history').scrollTop=0}
+ for(const patch of patches){
+  const section=document.createElement('section'),stamp=document.createElement('small'),heading=document.createElement('h3'),list=document.createElement('ul')
+  stamp.textContent=(patch.version?'v'+patch.version+'  ·  ':'')+patch.date
+  heading.textContent=patch.title
+  for(const change of patch.changes){
+   const li=document.createElement('li');li.textContent=change;list.append(li)
+  }
+  section.append(stamp,heading,list);document.getElementById('history').append(section)
+ }
+}
+
 </script><script>
 'use strict'
 const T=THREE,$=id=>document.getElementById(id),R=new T.WebGLRenderer({antialias:true}),cam=new T.PerspectiveCamera(73,1,.04,75)
@@ -930,6 +978,7 @@ requestAnimationFrame(render)
 
 
 </script></body></html>
+
 
 
 
