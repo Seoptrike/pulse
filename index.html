@@ -178,7 +178,7 @@ function creature(){
  skinBatch.instanceMatrix.setUsage(T.DynamicDrawUsage)
  parts.forEach(({color},i)=>skinBatch.setColorAt(i,color))
  skinBatch.castShadow=skinBatch.receiveShadow=true
- skinBatch.frustumCulled=false
+ skinBatch.boundingSphere=new T.Sphere(new T.Vector3(),1.55)
  scene.add(skinBatch)
 }
 function animateScene(dt){
@@ -193,6 +193,7 @@ function animateScene(dt){
   arms[i].rotation.set(-b*.49-.06,0,s*.13)
   arms[i].userData.elbow.rotation.x=-.28+.14*Math.sin(clock*3+i)
  })
+ skinBatch.boundingSphere.center.set(enemy.x,1,enemy.z)
  body.updateMatrixWorld(true)
  parts.forEach(({m},i)=>skinBatch.setMatrixAt(i,m.matrixWorld))
  skinBatch.instanceMatrix.needsUpdate=true
@@ -204,6 +205,8 @@ function animateScene(dt){
 </script><script>
 // Precompute walkable samples so the creature can get around furniture.
 const stride=120;let unit
+const parentNode=new Int16Array(stride*104),frontier=new Int16Array(stride*104)
+const neighbors=[-1,1,stride,-stride]
 const nodeAt=p=>round(p.z/unit)*stride+round(p.x/unit)
 const pos=i=>({x:i%stride*unit,z:Math.floor(i/stride)*unit})
 let nav,memory,route,lastCell,inspect,focus,stalk=0,scare=0
@@ -236,12 +239,14 @@ function plan(to){
  let start=nearest(enemy),end=nearest(to)
  route=[]
  if(start<0||end<0)return
- let parent=new Int16Array(nav.length).fill(-1),q=[start];parent[start]=start
- for(let i of q){
+ let parent=parentNode.fill(-1),tail=1
+ frontier[0]=start;parent[start]=start
+ for(let head=0;head<tail;head++){
+  const i=frontier[head]
   if(i===end)break
-  for(let step of [-1,1,stride,-stride]){
+  for(let step of neighbors){
    let k=i+step
-   if(nav[k]&&parent[k]<0){parent[k]=i;q.push(k)}
+   if(nav[k]&&parent[k]<0){parent[k]=i;frontier[tail++]=k}
   }
  }
  if(parent[end]<0)return
@@ -527,20 +532,21 @@ function createEffects(ctx){
 'use strict'
 const T=THREE,$=id=>document.getElementById(id),R=new T.WebGLRenderer({antialias:true}),cam=new T.PerspectiveCamera(73,1,.04,75)
 document.body.prepend(R.domElement)
-let economy=false,scale=1,sampleMs=0,samples=0,slowFrames=0,nextHud=0,lastStats=''
+let economy=false,scale=1,sampleMs=0,samples=0,slowFrames=0,nextHud=0,lastStats='',labels=[]
 function resize(){
- const ratio=Math.min(economy?.72:scale,Math.sqrt((economy?921600:2073600)/(innerWidth*innerHeight)))
+ const ratio=Math.min(economy?.72:1,Math.sqrt((economy?921600:2073600)/(innerWidth*innerHeight)))*scale
  R.setDrawingBufferSize(innerWidth,innerHeight,ratio)
  R.domElement.style.width='100vw';R.domElement.style.height='100vh'
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
 }
 function adapt(ms){
- if(economy||!active||ms>150)return
+ if(!active||ms>150)return
  sampleMs+=ms;samples++
  if(ms>22)slowFrames++
  if(sampleMs<1600)return
- if(slowFrames>samples*.32&&scale>.64){
-  scale=Math.max(.64,scale-.12);resize()
+ const minimum=economy?.76:.64
+ if(slowFrames>samples*.22&&scale>minimum){
+  scale=Math.max(minimum,scale-.12);resize()
  }
  sampleMs=samples=slowFrames=0
 }
@@ -588,13 +594,31 @@ function box(x,y,z,w,h,d,color){
  boxes.get(color).push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
 }
 function bake(){
+ const solid=[],lit=[]
  for(let [color,list] of boxes){
- let mat=typeof color==='string'?new T.MeshBasicMaterial({color}):new T.MeshPhongMaterial(color.isTexture?{map:color,bumpMap:color,bumpScale:.018,shininess:color===ground?55:13,specular:color===ground?0x505958:0x151919}:{color,shininess:20})
- let m=new T.InstancedMesh(cube,mat,list.length);m.castShadow=m.receiveShadow=typeof color!=="string";list.forEach((v,i)=>m.setMatrixAt(i,v));scene.add(m)}
+  if(!color.isTexture){
+   const group=typeof color==='string'?lit:solid,tint=new T.Color(color)
+   for(const matrix of list)group.push({matrix,tint})
+   continue
+  }
+  let mat=new T.MeshPhongMaterial({map:color,bumpMap:color,bumpScale:.018,shininess:color===ground?55:13,specular:color===ground?0x505958:0x151919})
+  let m=new T.InstancedMesh(cube,mat,list.length)
+  m.castShadow=m.receiveShadow=true
+  list.forEach((v,i)=>m.setMatrixAt(i,v));scene.add(m)
+ }
+ for(const group of [solid,lit]){
+  const mat=group===lit?new T.MeshBasicMaterial():new T.MeshPhongMaterial({shininess:20})
+  const m=new T.InstancedMesh(cube,mat,group.length)
+  m.castShadow=m.receiveShadow=group===solid
+  group.forEach(({matrix,tint},i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,tint)})
+  scene.add(m)
+ }
+ boxes.clear()
 }
 function sign(x,y,z,label,color='#adfff2',width=2){
  let map=texture(c=>{c.fillStyle='#0c191c';c.fillRect(0,0,512,112);c.fillStyle=color;c.fillRect(0,0,9,112);c.font='bold 52px sans-serif';c.textAlign='center';c.fillText(label,256,76,480)},512,112)
- for(let i=0;i<4;i++){let m=new T.Mesh(new T.PlaneGeometry(width,width*.22),new T.MeshBasicMaterial({map}));m.position.set(x,y,z);m.rotation.y=i*Math.PI/2;m.translateZ(width*.5);scene.add(m)}
+ let m=new T.Mesh(new T.PlaneGeometry(width,width*.22),new T.MeshBasicMaterial({map}))
+ m.position.set(x,y+.1,z);labels.push(m);scene.add(m)
 }
 function lamp(x,z,color,power=19){
  let l=new T.PointLight(color,power,10,1.7);l.position.set(x,2.91,z);scene.add(l);halo(x,3.08,z,color,3.5);if(power===42)emergency=l
@@ -606,7 +630,7 @@ function load(n){
  scene=new T.Scene();let roof=n===5
  scene.background=new T.Color(roof?0x172332:0x030708);scene.fog=new T.FogExp2(roof?0x172332:0x061014,roof?.039:.072)
  scene.add(new T.HemisphereLight(0xbbeaff,0x485050,roof?.85:.42))
- nextHud=0;fx?.reset()
+ nextHud=0;labels=[];fx?.reset()
  light=new T.SpotLight(0xfff4dc,62,19,.57,.72,1.55);scene.add(light,light.target)
  grid.forEach((row,j)=>[...row].forEach((k,i)=>{
  let x=i*cell,z=j*cell
@@ -854,6 +878,7 @@ function render(now){
  light.castShadow=!economy
  dust.visible=!economy
  animateScene(dt)
+ for(const label of labels)label.rotation.y=cam.rotation.y
  if(stage===5){rotor.visible=progress>0;rotor.position.y=wait*.65;rotor.rotation.y+=dt*19}
  R.render(scene,cam);requestAnimationFrame(render)
 }
