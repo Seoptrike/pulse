@@ -119,10 +119,32 @@ footer{position:absolute;bottom:6vh;color:#9faeb1;font-size:14px;line-height:2}
  .touch #turn b{letter-spacing:6px;font-size:18px}
  .touch #turn span{font-size:15px}
 }
+#map{width:100%;height:auto}
+#keypad{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:#03090a70;touch-action:manipulation}
+#terminal{width:min(320px,92vw);background:linear-gradient(135deg,#142527,#081415);border:1px solid #597372;padding:18px;border-radius:13px;box-shadow:0 12px 65px #000b;max-height:96vh;overflow:auto}
+#terminal header{display:flex;justify-content:space-between;align-items:center;color:#b0e2d9;font-size:14px;letter-spacing:2px}
+#pinDisplay{display:block;color:#c5fff1;border:1px solid #305351;background:#030909;text-align:center;font:32px/1.6 Consolas,monospace;margin:12px 0 6px;letter-spacing:8px}
+#pinStatus{display:block;text-align:center;font-size:13px;color:#b2cbc4;min-height:24px}
+#pinStatus.error{color:#ff9087}
+#digits{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#terminal button{margin:0;padding:0;border-radius:5px;border:1px solid #446565;background:#1d3435;color:#e4f3f2;height:48px;min-width:48px;font-size:19px;touch-action:manipulation}
+#terminal #pinClose,#digits button[data-pin=back]{font-size:13px;background:transparent}
+#terminal #pinClose{height:36px}
+#digits button[data-pin=enter]{background:#a6d9cf;color:#122527;font-size:14px}
+#terminal button:active{filter:brightness(1.6)}
+#hud.pin-open :is(#hint,#dot,#touchPad,#msg){display:none}
+@media(max-height:455px){
+ #terminal{width:min(450px,92vw);display:grid;grid-template-columns:42% 1fr;align-content:center;column-gap:16px;padding:12px}
+ #digits{grid-column:2;grid-row:1/4}
+ #terminal header{font-size:12px;letter-spacing:0}
+ #terminal button{height:clamp(36px,17vh,52px)}
+ #pinDisplay{align-self:center;font-size:25px}
+ #pinStatus{font-size:12px}
+}
 </style>
 <body><div id="lens"></div>
 <div id="hud" hidden><b id="mode"></b><b id="zone"></b><h3 id="goal"></h3><div id="dot"></div><div id="hint"></div><div id="msg"></div><div id="stats"></div>
-<div id="phone" hidden><header><b>센터 내부망　/　안내도</b><button id="closeMap" data-key="KeyM" aria-label="안내도 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><canvas id="map" width="270" height="234"></canvas>▲ 현재 위치　◆ 목표　■ 은신처<br>＋ 물품·기록　　계단은 초록색<br><hr><div id="log"></div></div>
+<div id="phone" hidden><header><b>시설 관리부　/　평면도</b><button id="closeMap" data-key="KeyM" aria-label="안내도 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><canvas id="map" width="600" height="520" aria-label="시설 평면도"></canvas><hr><div id="log"></div></div>
 <div id="touchPad">
  <div id="stick"><i></i><span></span></div>
  <div class="actions" id="actions">
@@ -145,6 +167,14 @@ footer{position:absolute;bottom:6vh;color:#9faeb1;font-size:14px;line-height:2}
 </div>
 </div>
 <div id="turn"><b>PULSE</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14q2 0 2 2v6q0 2-2 2H5q-2 0-2-2V9q0-2 2-2zM18 11v2M6 5Q11 0 17 4h-3m4 15q-5 5-11 1h3"/></svg><span>휴대폰을 가로로 돌려주세요</span></div>
+<div id="keypad" hidden>
+ <div id="terminal" role="dialog" aria-modal="true" aria-label="보안실 인증">
+  <header>1F　보안실 <button id="pinClose" type="button">닫기</button></header>
+  <output id="pinDisplay"></output>
+  <span id="pinStatus" role="status"></span>
+  <div id="digits"></div>
+ </div>
+</div>
 <div id="panel"><small id="tag"></small><h1 id="title"></h1>
 <svg width="320" height="36" viewBox="0 0 320 36"><path stroke="#ff514c" stroke-width="2" fill="none" d="M0 19H53l7 -5 6 5h14l5 10 7 -28 7 34 6 -16h17q8 -12 17 0H320"/></svg>
 <p id="desc"></p><div id="buttons"></div><footer>WASD 이동　·　마우스 / ← → 시점　·　Shift 달리기　·　C 살금걷기　·　Space 숨 참기　·　E 조사 / 숨기<br>M 지도·기록　·　V 벨 / 진동 / 무음　·　F 조명　·　Q 소음 유인　·　1 진정제　·　B 음악　·　P 성능 모드　·　Esc 일시정지</footer><div id="touchGuide">왼쪽 스틱은 살짝 밀면 살금걷기, 끝까지 밀면 달리기<br>오른쪽 드래그로 시점 이동　·　숨 참기는 길게 누르기</div><div id="credit">© 2026 SEOP. All rights reserved.　 Original concept &amp; story by SEOP　 ·　 Developed with AI assistance</div></div>
@@ -695,7 +725,7 @@ const neighbors=[-1,1,stride,-stride]
 const nodeAt=p=>round(p.z/unit)*stride+round(p.x/unit)
 const pos=i=>({x:i%stride*unit,z:Math.floor(i/stride)*unit})
 let nav,memory,route,lastCell,inspect,focus,stalk=0,scare=0
-let patrolStops,recentStops
+let patrolStops,recentStops,backtrack,listenAt
 const spawnHistory=new Map()
 function chooseSpawn(){
  // Measure routes on the same grid used for pursuit, including furniture.
@@ -738,6 +768,7 @@ function resetHunt(){
   let p=pos(i);nav[i]=+allowed(p.x,p.z)
  }
  enemy=chooseSpawn()
+ backtrack=null;listenAt=between(7,18)
  recentStops=[]
  patrolStops=[]
  grid.forEach((row,j)=>[...row].forEach((k,i)=>{
@@ -781,6 +812,10 @@ function remember(p,weight,type){
 }
 function awake(){return stage!==5||wait>0}
 function patrol(){
+ if(backtrack){
+  const stop=backtrack;backtrack=null
+  if(dist(enemy,stop)>3){pursue(stop,0);return}
+ }
  // Vary short sweeps through intersections with longer trips across the floor.
  const far=Math.random()<.32
  const choices=patrolStops.filter(p=>dist(p,enemy)>4&&!recentStops.includes(p))
@@ -788,6 +823,7 @@ function patrol(){
  const near=choices.filter(p=>dist(p,enemy)<13)
  const pool=!far&&near.length?near:choices
  const stop=pool[Math.floor(Math.random()*pool.length)]
+ if(Math.random()<.24)backtrack={...enemy}
  recentStops.push(stop)
  if(recentStops.length>5)recentStops.shift()
  pursue(stop,0)
@@ -801,7 +837,7 @@ function noise(radius,source=player){
  let decoy=source!==player
  if(!alert)linger=.24
  else linger=0
- inspect=0
+ inspect=0;backtrack=null
  focus=time+(decoy?2.5:1.4)
  pursue(source,decoy?2:radius>30?4:Math.max(radius>=12?3:1,Math.min(4,alert+1)))
 }
@@ -831,23 +867,32 @@ function hunt(dt,d,hold){
  if(id!==lastCell){lastCell=id;remember(player,1,'route')}
  const visible=clear(player,enemy)
  const pulse=.7+Math.max(0,hp-82)*.03
- const heard=d<Math.max(pulse,hold?.45:exhaust>0?5:hidden?.72:1.7)
+ // A calm occupant has cover. Holding breath never suppresses a racing heart.
+ const heard=hidden?((hp>105&&d<pulse)||(exhaust>0&&d<5)):d<Math.max(pulse,hold?.45:exhaust>0?5:1.7)
  const exposed=visible&&!hidden&&d<(bag.lamp||!$('phone').hidden?4.3:2.15)
  const caughtHiding=hidden&&aim?.type==='locker'&&aim.count>1&&d<1.45
  if(d<.9&&visible&&(!hidden||heard||caughtHiding||alert===4)){
- dead=true;panel('SUBJECT-0    /    SIGNAL LOST','발각','심박이 높으면 숨어도 들립니다.\n같은 은신처를 반복해서 쓰지 마세요.',[['이 층 재시도',retry],['처음부터',fresh]]);return}
- if(visible&&d<4&&time>scare){scare=time+23;flash=.32;hp+=11;tone(105,.73,.12,'triangle')}
+ const reason=hidden&&heard?(exhaust>0?'터져 나온 숨소리가 들켰다.':'캐비닛 밖까지 심장 소리가 들렸다.'):hidden?'녀석이 은신처를 찾아냈다.':'감염체가 바로 앞까지 다가왔다.'
+ dead=true;panel('SUBJECT-0    /    SIGNAL LOST','발각',reason+'\n심박이 높다면 진정제를 쓰거나 거리를 벌리세요.',[['이 층 재시도',retry],['처음부터',fresh]]);return}
+ if(visible&&d<4&&time>scare){scare=time+between(17,35);flash=.32;hp+=11;tone(105,.73,.12,'triangle')}
  if(visible&&(heard||exposed||caughtHiding)){
   linger=0;inspect=0;focus=time+2.2;pursue(player,4)
  }
  if(linger>0){linger-=dt;return}
+ if(!alert&&time>listenAt){
+  listenAt=time+between(9,25);linger=between(.65,2.3);return
+ }
  if(!aim)search(inspect>0)
  if(alert===4&&time>focus)alert=3
  while(route.length&&dist(enemy,route.at(-1))<.085)route.pop()
  if(!route.length){
-  if(alert>=3)inspect=2+Math.floor(stage/2)
+  if(alert>=3){
+   inspect=2+Math.floor(stage/2)
+   if(Math.random()<.55)backtrack={...enemy}
+  }
   else if(inspect)inspect--
-  linger=alert?.48:.25+Math.random()*1.35;aim=null;alert=inspect?2:0;return
+  linger=points.some(p=>p.k==='H'&&dist(p,enemy)<2.4)&&Math.random()<.45?between(2,4):alert?.48:between(.25,1.6)
+  aim=null;alert=inspect?2:0;return
  }
  let t=route.at(-1),angle=Math.atan2(t.x-enemy.x,t.z-enemy.z)
  let speed=[1.27,1.66,2.32,3.25,4.08][alert]+stage*.06
@@ -1012,6 +1057,20 @@ function createEffects(ctx,output){
  }
  function event(name,p=0,at=0){
   switch(name){
+   case 'knock':
+    for(const t of [0,.24,.93]){
+     emit('triangle',186,83,.28,.067,p,at+t)
+     emit('air',680,190,.17,.32,p,at+t)
+    }break
+   case 'steps':
+    for(let i=0;i<4;i++){
+     const side=p*(1-i*.47)
+     emit('air',430,150,.31,.25,side,at+i*.57)
+     emit('sine',132,64,.21,.054,side,at+i*.57)
+    }break
+   case 'fall':
+    for(const t of [0,.19,.34,.41])metal(p,.56-t,at+t)
+    break
    case 'locker':case 'door':
     emit('air',1100,230,.72,.29,p,at,.12)
     emit('triangle',name==='door'?260:440,149,.68,.041,p,at,.14)
@@ -1137,7 +1196,7 @@ function createEffects(ctx,output){
     range.gain.setTargetAtTime(v,now,.036)
    }else range.gain.setTargetAtTime(0,now,.024)
   }
-  if(time>ambience){
+  if(time>ambience&&time>=quietUntil){
    ambience=time+5+Math.random()*9
    const choices=sounds.filter(name=>name!==lastRoomSound)
    lastRoomSound=choices[Math.floor(Math.random()*choices.length)]
@@ -1149,7 +1208,7 @@ function createEffects(ctx,output){
   }
   if(stage===5&&progress&&ctx.currentTime>=rotorAt){
    rotorAt=ctx.currentTime+.5
-   const v=.12+.88*(1-wait/30)
+   const v=.12+.88*Math.max(0,1-wait/30)
    for(let i=0;i<5;i++)emit('sine',63,30,.19,.14*v,.12,i*.1,.02)
    emit('air',285,170,.95,.32*v,.14,0,.19)
   }
@@ -1159,6 +1218,13 @@ function createEffects(ctx,output){
 
 </script><dialog id="patches" aria-labelledby="patchHeading"><header><strong id="patchHeading">PULSE　/　패치노트</strong><form method="dialog"><button autofocus>닫기　×</button></form></header><div id="history" tabindex="0"></div></dialog><script>
 const patches=[
+ {version:'0.2.0',date:'2026.12.15',title:'예측 불가능한 공포',changes:[
+ '평면도에는 구조와 방 이름만 남았습니다. 내 위치와 다음 목적지는 표시되지 않습니다. 표지판과 휴대전화 기록을 대조해 길을 찾으세요.',
+ '1층 안내 데스크에서 네 자리 코드를 확인하고 보안실에서 직접 입력하세요. 재시도하면 코드가 바뀝니다. 입력 중에도 감염체는 움직이며 오답은 경고음을 냅니다.',
+ '층을 옮겨도 전화가 올 때까지 남은 시간은 초기화되지 않습니다. 전화 간격과 헬기 도착 시간이 달라지고, 복도에서 갑자기 불이 꺼지거나 벽을 두드리는 소리가 납니다.',
+ '감염체가 걸음을 멈춰 듣거나 지나간 길로 되돌아옵니다. 은신처 주변에서 심박이 높을 때 경고가 표시됩니다. 숨을 참아도 심장 소리는 남습니다.',
+ '일반 보관함의 위치와 내용물이 달라지고 빈 서랍도 나옵니다. 엔딩 기록과 심박 밴드는 원래 방에 있습니다.'
+ ]},
  {version:'0.1.2',date:'2026.12.15',title:'모바일 조작 및 사운드 업데이트',changes:[
  '휴대폰을 가로로 돌려 플레이할 수 있습니다. 왼쪽 스틱을 살짝 밀면 살금걷고, 끝까지 밀면 달립니다. 오른쪽 화면을 드래그해 시점을 돌리세요.',
  '버튼을 길게 눌러 숨을 참을 수 있습니다. 오른쪽 위 도구 메뉴에서 안내도와 소지품을 확인하고 전화, 음악, 그래픽 설정을 바꿀 수 있습니다.',
@@ -1209,6 +1275,184 @@ else{
  }
 }
 
+
+
+</script><script>
+// Static plans: only architectural features are drawn. The user's position,
+// objective order and inventory never enter the drawing routine.
+const roomNames=[['배양실','창고'],['의무실','휴게실','물품실'],['서버실','약품실'],['병실 301','병실 302','휴게실'],['관리실'],[]]
+const between=(a,b)=>a+Math.random()*(b-a)
+const pick=list=>list[Math.floor(Math.random()*list.length)]
+let rooms=[],supplies=new Map()
+function prepareRooms(n){
+ rooms=[];supplies=new Map()
+ const layout=plans[n].map(row=>[...row])
+ const stands=[]
+ layout.forEach((row,j)=>row.forEach((k,i)=>{
+  if(!'123IX'.includes(k))return
+  const room={i,j,name:k==='X'?(n===5?'헬기장':'비상계단'):k==='I'?roomNames[n][stands.length]:missions[n][Number(k)-1][0]}
+  rooms.push(room)
+  if(k==='I')stands.push(room)
+ }))
+ // Story items and the monitor stay put. Move ordinary drawers within their rooms.
+ const guaranteed=Math.floor(Math.random()*stands.length)
+ stands.forEach(({i,j,name},id)=>{
+  const special=id===0&&[1,2,3].includes(n)
+  if(!special){
+   const slots=[[i,j],[i-1,j],[i+1,j],[i,j-1],[i,j+1]].filter(([x,z])=>{
+    if(x===i&&z===j)return true
+    if(layout[z][x]!=='.')return false
+    return [[0,1],[0,-1],[1,0],[-1,0]].every(([a,b])=>'#.'.includes(layout[z+b][x+a])||(x+a===i&&z+b===j))
+   })
+   layout[j][i]='.'
+   const slot=pick(slots);i=slot[0];j=slot[1]
+   layout[j][i]='I'
+  }
+  supplies.set(j*15+i,{name,special,loot:id===guaranteed?'both':pick(['battery','med','med','empty','both'])})
+ })
+ return layout.map(row=>row.join(''))
+}
+function drawPlan(){
+ const c=$('map').getContext('2d')
+ c.fillStyle='#0a171a';c.fillRect(0,0,600,520)
+ c.fillStyle='#375053'
+ grid.forEach((row,j)=>[...row].forEach((k,i)=>{
+  if(k!=='#')c.fillRect(i*40,j*40,40,40)
+ }))
+ c.strokeStyle='#98c7be';c.lineWidth=2;c.beginPath()
+ grid.forEach((row,j)=>[...row].forEach((k,i)=>{
+  if(k==='#')return
+  const x=i*40,y=j*40
+  if(grid[j-1][i]==='#'){c.moveTo(x,y);c.lineTo(x+40,y)}
+  if(grid[j+1][i]==='#'){c.moveTo(x,y+40);c.lineTo(x+40,y+40)}
+  if(row[i-1]==='#'){c.moveTo(x,y);c.lineTo(x,y+40)}
+  if(row[i+1]==='#'){c.moveTo(x+40,y);c.lineTo(x+40,y+40)}
+ }))
+ c.stroke()
+ c.font='bold 24px sans-serif';c.textAlign='center';c.textBaseline='middle'
+ for(const {i,j,name} of rooms){
+  const w=c.measureText(name).width+14,x=Math.max(w/2+4,Math.min(596-w/2,40*i+20)),y=40*j+20
+  c.fillStyle='#112427';c.fillRect(x-w/2,y-17,w,34)
+  c.fillStyle='#ebf6ee';c.fillText(name,x,y+1)
+ }
+}
+function takeSupplies(p){
+ const {name,special,loot}=p.supply,items=[]
+ if(loot==='both'||loot==='med'){items.push('진정제 +1');bag.med++}
+ if(loot==='both'||loot==='battery'){items.push('배터리 보충');bag.battery=100}
+ if(special&&stage===1){bag.band=true;items.push('심박 밴드 착용')}
+ if(special&&stage===2){bag.data=true;items.push('서버 자료 확보  /  PULSE 원본')}
+ if(special&&stage===3){bag.file=true;items.push('지우의 일기  /  오늘도 면회 시간이 끝났다. 보고 싶어요.')}
+ const s=name+'  /  '+(items.join(' · ')||'비어 있다.')
+ if(items.length)bag.logs.unshift(s)
+ fx.event('supplies');say(s)
+}
+
+// The desk displays a four-digit string, including possible leading zeroes.
+// Only the physical desk can show it again. The handset records no digits.
+let issuedCode='',entered='',pinOpen=false
+function issueCode(){
+ let next
+ do{next=String(Math.floor(Math.random()*10000)).padStart(4,'0')}while(next===issuedCode)
+ issuedCode=next
+}
+function readDesk(){
+ fx.event('paper')
+ say('보안실 임시 코드　'+issuedCode+'\n기록 금지 · 이 단말에서만 재확인 가능',7)
+}
+function pinScreen(text,error=false){
+ $('pinDisplay').textContent=entered.padEnd(4,'–')
+ $('pinStatus').textContent=text
+ $('pinStatus').classList.toggle('error',error)
+}
+function openPin(){
+ pinOpen=true;entered=''
+ for(const k in keys)keys[k]=false
+ if(mobile)resetTouch()
+ $('phone').hidden=true;$('msg').textContent=''
+ $('hud').classList.add('pin-open')
+ $('keypad').hidden=false
+ if(document.pointerLockElement)document.exitPointerLock()
+ pinScreen('임시 코드 4자리 입력')
+}
+function closePin(relock=true){
+ if(!pinOpen)return
+ pinOpen=false;entered='';$('keypad').hidden=true;$('hud').classList.remove('pin-open')
+ if(relock&&active&&!mobile&&!document.pointerLockElement)R.domElement.requestPointerLock?.()?.catch(()=>{})
+}
+function pinPress(key){
+ if(!active||!pinOpen)return
+ if(key==='close'){closePin();return}
+ if(key==='enter'){
+  if(entered.length!==4){pinScreen('네 자리를 입력하세요',true);return}
+  if(entered!==issuedCode){
+   entered='';pinScreen('인증 실패 · 경고음 발생',true)
+   tone(244,.33,.11,'triangle');tone(196,.25,.1,'triangle',.18)
+   hp=Math.min(185,hp+6);noise(16)
+   return
+  }
+  const terminal=target()
+  if(stage!==1||progress!==1||terminal.k!=='2'||dist(terminal,player)>=2.32){closePin();return}
+  closePin();tone(670);completeMission(terminal);return
+ }
+ if(key==='back')entered=entered.slice(0,-1)
+ else if(/^\d$/.test(key)&&entered.length<4)entered+=key
+ else return
+ fx.event('click')
+ pinScreen(entered.length===4?'확인을 누르세요':'임시 코드 4자리 입력')
+}
+function setupPin(){
+ $('pinClose').onclick=()=>pinPress('close')
+ for(const key of ['1','2','3','4','5','6','7','8','9','back','0','enter']){
+  const b=document.createElement('button')
+  b.type='button';b.dataset.pin=key
+  b.textContent=({back:'지우기',enter:'확인'})[key]||key
+  b.onclick=()=>pinPress(key)
+  $('digits').append(b)
+ }
+}
+
+// A call can span floor transitions. Ambient incidents use independent clocks.
+let nextIncident,lastIncident,dimUntil,quietUntil,lights=[],returnCall=false
+function resetTension(){
+ if(stage===1)issueCode()
+ nextIncident=between(9,26);lastIncident='';dimUntil=quietUntil=0
+ lights=scene.children.filter(l=>l.isPointLight&&l!==emergency&&l.userData.bulb)
+ for(const l of lights)l.userData.normal=l.intensity
+}
+function tension(dt){
+ if(awake()&&bag.battery>0){
+  nextCall-=dt
+  if(nextCall<=0){
+   returnCall=!returnCall&&Math.random()<.13
+   nextCall=returnCall?between(5,9):between(30,90)
+   if(bag.ring!==2){
+    noise(bag.ring?11:100);fx.event(bag.ring?'buzz':'ring')
+    if(time>until&&!pinOpen)say('수신 전화  /  '+(bag.ring?'진동':'벨소리')+(mobile?'　도구에서 무음 전환':'　V 무음 전환'))
+   }
+  }
+ }
+ if(stage===5)return
+ if(time>=nextIncident&&time>=quietUntil&&!pinOpen&&alert<3){
+  const kind=pick(['door','knock','steps','fall','dark','quiet'].filter(k=>k!==lastIncident))
+  lastIncident=kind;nextIncident=time+between(15,38)
+  if(kind==='quiet')quietUntil=time+between(18,32)
+  else if(kind==='dark'){
+   dimUntil=time+between(2.4,5.8);fx.event('relay')
+  }else fx.event(kind,pick([-1,1])*between(.52,.97))
+ }
+ if(dimUntil){
+  const factor=time>=dimUntil?1:.1+.9*Math.max(0,1-(dimUntil-time)*2)
+  for(const lamp of lights){
+   lamp.intensity=lamp.userData.normal*factor
+   lamp.userData.halo.material.opacity=.52*factor
+   lamp.userData.bulb.material.color.copy(lamp.color).multiplyScalar(3.8*factor)
+  }
+  if(time>=dimUntil)dimUntil=0
+ }
+}
+
+
 </script><script>
 'use strict'
 const T=THREE,$=id=>document.getElementById(id),R=new T.WebGLRenderer({antialias:true}),cam=new T.PerspectiveCamera(73,1,.04,75)
@@ -1240,11 +1484,11 @@ function adapt(ms){
 onresize=resize;resize()
 const floors=['격리 실험 구역','로비 · 보안실','연구동','임상 병동','관리 · 행정동','옥상 헬기장']
 const missions=[
-[['관찰실','강화유리 너머로 사람의 등이 보인다.\n격리실 문이 안쪽에서 찌그러졌다.'],['처치실','카드키 확보  /  기록 01\n“괜찮아요.” 나는 그의 손을 붙잡고 말했다.']],
-[['안내 데스크','보안실 임시 코드  0417'],['보안실','0417 인증 완료  /  출입증 발급\n“조금만 더.” 그날 나는 세 번이나 같은 말을 했다.']],
-[['주 실험실','실험 일지  /  회복 시간을 넘겼다. 내가 중단했어야 했다.'],['책임자 집무실','본사 지시  /  치료 효과 항목 삭제. 무력화 시간만 보고할 것.'],['연결 복도','“같이 가요!”\n문틈으로 뻗어 온 손이 끌려 들어갔다. 도망쳐야 한다.']],
-[['면회실','사진 뒷면  /  한지우, 34세. 아내와 여섯 살 딸.\n‘아빠, 다음 면회 때는 나도 갈게.’'],['간호사실','4층 카드키 확보. 병실에서 누군가 내 이름을 불렀다.']],
-[['행정실','PULSE Ⅱ  /  사고 발생 시 연구 자료 우선 회수.'],['원장실','기밀  /  생물학 무기 개발 사업. 치료제 연구는 위장 명목이었다.\n사고 은폐 계획의 결재일은 첫 실험 전날이다.'],['통신실','“우회하라고 한 적 없습니다. 샘플은 무사합니까?”']],
+[['관찰실','격리실 문이 안쪽에서 찌그러졌다.\n인계 메모  /  계단 출입증은 처치실에 두었습니다.'],['처치실','카드키 확보  /  기록 01\n“괜찮아요.” 나는 그의 손을 붙잡고 말했다.']],
+[['안내 데스크','보안실 임시 코드 발급. 안내 데스크에서만 재확인 가능.'],['보안실','인증 완료  /  출입증 발급\n“조금만 더.” 그날 나는 세 번이나 같은 말을 했다.']],
+[['주 실험실','회복 시간을 넘겼다. 내가 중단했어야 했다.\n수기 결재본은 책임자 집무실에 보관했다.'],['책임자 집무실','본사 지시  /  치료 효과 항목 삭제. 무력화 시간만 보고할 것.\n연결 복도 쪽에서 동료의 목소리가 들린다.'],['연결 복도','“같이 가요!”\n문틈으로 뻗어 온 손이 끌려 들어갔다. 도망쳐야 한다.']],
+[['면회실','사진 뒷면  /  한지우, 34세. 아내와 여섯 살 딸.\n‘아빠, 다음 면회 때는 나도 갈게.’\n뒷장에 간호사실 출입증 반납 도장이 찍혀 있다.'],['간호사실','4층 카드키 확보. 병실에서 누군가 내 이름을 불렀다.']],
+[['행정실','PULSE Ⅱ  /  사고 발생 시 연구 자료 우선 회수.\n결재 원본 열람은 원장실에서만 허용.'],['원장실','기밀  /  생물학 무기 개발 사업. 치료제 연구는 위장 명목이었다.\n사고 은폐 계획의 결재일은 첫 실험 전날이다. 통신실에 알려야 한다.'],['통신실','“우회하라고 한 적 없습니다. 샘플은 무사합니까?”']],
 [['비상 발전기','전력 복구  /  헬기 접근 중. 몸을 숨겨라.']]]
 const whispers=['괜찮아요','조금만 더','미안해요','보고 싶어요','살고 싶어요','왜 그랬어요']
 const plans=[
@@ -1392,7 +1636,7 @@ function lamp(x,z,color,power=19){
 function load(n){
  // Reuse the same skinned mesh and its texture across floors.
  body?.removeFromParent()
- emergency=null;light?.shadow.dispose();stalk=scare=0;stage=n;grid=plans[n];points=[];boxes=new Map()
+ emergency=null;light?.shadow.dispose();stalk=scare=0;stage=n;grid=prepareRooms(n);points=[];boxes=new Map()
  if(scene)scene.traverse(m=>{if(m.isInstancedMesh)m.dispose();if(m.material){if(![glow,wall,metal,ground].includes(m.material.map))m.material.map?.dispose();m.material.dispose();if(!m.isSprite&&m.geometry!==cube&&m.geometry!==sphere)m.geometry.dispose();}})
  scene=new T.Scene();let roof=n===5
  scene.environment=reflection?.texture||null
@@ -1412,10 +1656,12 @@ function load(n){
  for(let s of [-1,1])box(x+s*1.1,3.32,z,.084,.1,cell,0x414948)}
  if(k==='.')return
  let label=missions[n][+k-1]?.[0]||({X:roof?'H  탑승':'EXIT  계단 ↑',H:'은신처',I:'물품',S:'',G:''})[k]
- let p={x,z,k,label};points.push(p)
+ const supply=supplies.get(j*15+i)
+ if(supply)label=supply.name
+ let p={x,z,k,label,supply};points.push(p)
  if(k==='S'){player={x,z};return}
  if(k==='G')return
- let tint=k==='X'?'#79ffb6':k==='H'?'#9eafbb':k==='I'?'#adbfff':'#ffd796'
+ let tint=k==='X'?'#79ffb6':'#b5c9cc'
  sign(x,2.12,z,label,tint,1.62)
  if(k==='X'&&roof){for(let s of [-1,1])box(x+s*.88,.02,z,.21,.04,3,'#ddddaa');box(x,.02,z,1.8,.04,.2,'#ddddaa');return}
  if(k==='H'||k==='X'){
@@ -1456,8 +1702,11 @@ function load(n){
  }
  resetHunt();atmosphere(roof);bake();creature()
  yaw=pitch=time=step=progress=wait=alert=linger=beat=foot=exhaust=sedated=flash=0
- hidden=aim=null;hp=84;air=100;nextCall=17;dead=false;bag.lamp=true;$('phone').hidden=true
- say(['구조팀  /  들리십니까? 옥상으로 올라오세요.\n'+(mobile?'오른쪽 위 도구에서 안내도를 여세요.':'M으로 안내도를 확인하세요.'),'로비가 봉쇄됐다. 안내 데스크를 찾아야 한다.','서버 자료를 챙길 기회는 지금뿐이다.','병실에 남겨진 기록이 있을지도 모른다.','통신실에서 구조팀과 다시 연결하자.','호출 장치에 전력이 없다.'][n],6)
+ hidden=aim=null;hp=84;air=100;dead=false;bag.lamp=true;$('phone').hidden=true
+ closePin(false);resetTension();drawPlan()
+ const briefing=['구조팀  /  옥상으로 올라오세요. 마지막 교신은 관찰실입니다.\n'+(mobile?'도구에서 평면도를 여세요.':'M으로 평면도를 여세요.'),'로비가 봉쇄됐다. 안내 데스크에 불이 들어와 있다.','주 실험실에서 결재 기록을 찾아야 한다.','면회실에 지우의 가족이 다녀갔다.','행정실 서류에 본사 직인이 찍혀 있다.','호출 장치에 전력이 없다.'][n]
+ bag.logs?.unshift(floors[n]+'  /  '+briefing)
+ say(briefing,6)
 }
 let audio,mix,until=0
 function sound(){
@@ -1477,6 +1726,7 @@ function tone(f,d=.17,v=.14,type='sine',delay=0,pan=0){
 }
 function say(s,d=4){$('msg').textContent=s;until=time+d}
 function panel(tag,title,desc,options){
+ closePin(false)
  if(mobile)resetTouch()
  active=false;document.exitPointerLock?.();audio?.suspend();$('panel').hidden=false;$('hud').hidden=true
  $('touchGuide').hidden=title!=='PULSE'&&title!=='PAUSE'
@@ -1493,42 +1743,45 @@ function start(n){
  checkpoint=structuredClone(bag);load(n);resume()
 }
 function fresh(){
+ nextCall=between(15,45);returnCall=false
  bag={battery:100,med:0,decoys:3,band:false,ring:1,logs:[],data:false,file:false};start(0)
 }
-function retry(){bag=structuredClone(checkpoint);start(stage)}
+function retry(){bag=structuredClone(checkpoint);nextCall=between(15,45);returnCall=false;start(stage)}
 function pause(){if(active)panel(floors[stage],'PAUSE','심장이 가라앉을 때까지 기다리세요.',[['계속하기',resume],['이 층 다시 시작',retry]])}
 function ending(destroy){
  panel('SUBJECT-0    /    “왜 그랬어요”',destroy?'파기':'회수',destroy?'휴대전화가 산산조각 났다. 지우가 걸음을 멈췄다.\n“자료 유실 확인. 연구원은 어떻게 할까요?”\n헬기 문이 닫혔다. 아무도 대답하지 않았다.':'난간에 선 지우가 불타는 연구소 위로 고개를 들었다.\n샘플 회수 완료. 프로젝트 PULSE 2단계 승인.\n팔에 바늘이 들어왔다. 나는 구조된 게 아니었다.',[['처음부터',fresh]])
 }
 function target(){return points.find(p=>p.k===(progress<missions[stage].length?String(progress+1):'X'))}
-function nearby(){return points.filter(p=>!p.done&&!['G','S'].includes(p.k)&&dist(player,p)<2.32&&clear(player,p)).sort((a,b)=>dist(a,player)-dist(b,player))[0]}
+function nearby(){return points.filter(p=>(!p.done||stage===1&&p.k==='1'&&progress===1)&&!['G','S'].includes(p.k)&&dist(player,p)<2.32&&clear(player,p)).sort((a,b)=>dist(a,player)-dist(b,player))[0]}
 function use(){
+ if(pinOpen)return
  if(hidden){hidden=null;fx.event('locker');noise(4);return}
  let p=nearby();if(!p)return
  if(p.k==='H'){hidden=p;fx.event('locker');remember(player,6,"locker");if(!clear(player,enemy)||dist(player,enemy)>4)alert=Math.min(2,alert);return}
  if(p.k==='I'){
  p.done=true
- remember(player,4,"item");noise(8);let id=points.filter(q=>q.k==='I').indexOf(p)
- let s='진정제 +1  /  배터리 보충';bag.med++;bag.battery=100
- if(stage===1&&id===0){bag.band=true;s+='  /  심박 밴드 착용'}
- if(stage===2&&id===0){bag.data=true;s+='\n서버 자료 확보  /  PULSE 원본'}
- if(stage===3&&id===0){bag.file=true;s+='\n지우의 일기  /  오늘도 면회 시간이 끝났다. 보고 싶어요.'}
- bag.logs.unshift(s);fx.event('supplies');say(s);return}
- if(p!==target()){say('먼저 '+target().label+' 확인이 필요하다.');return}
+ remember(player,4,"item");noise(8);takeSupplies(p);return}
+ if(stage===1&&p.k==='1'&&progress===1){readDesk();return}
+ if(p!==target()){say(p.k==='X'?'출입 권한이 없다.':stage===1?'임시 코드 발급이 필요하다.':'접근 제한 · 이전 기록을 확인하세요.');return}
+ if(stage===1&&p.k==='2'){openPin();return}
  if(p.k==='X'){
  if(wait>0){say('아직 헬기가 도착하지 않았다.');return}
  if(stage<5){start(stage+1);fx.event('door');return}
  if(bag.file&&bag.data)panel('PULSE    /    02 OF 02','선택','“휴대전화부터 넘겨주세요.”\n원본과 피험자 기록이 내 손에 있다.',[['데이터 파기',()=>ending(true)],['제출',()=>ending(false)]])
  else ending(false);return}
+ completeMission(p)
+}
+function completeMission(p){
  let s=missions[stage][progress++][1];p.done=true
+ if(stage===1&&p.k==='1'){bag.logs.unshift(s);readDesk();return}
  // Reading records and picking up a card do not broadcast the player's position.
  if(alert>=2&&clear(enemy,player)&&dist(enemy,player)<7)remember(player,5,"item")
  if(stage!==5)fx.event('paper')
  let line=[2,2,3,1,3,1][stage]===progress
  if(line&&stage!==5){s+='\n「 '+whispers[stage]+' 」';flash=.48;hp+=16;tone(109,2,.18,'triangle')}
  if(stage===3&&progress===2)s+='\n무전  /  “이쪽 계단은 막혔어요. 반대편으로 우회하세요.”'
- if(stage===2&&progress===3){linger=6;aim=null;alert=0}
- if(stage===5){wait=30;noise(100);fx.event('motor')}
+ if(stage===2&&progress===3){linger=between(4,8);aim=null;alert=0}
+ if(stage===5){wait=between(26,39);noise(100);fx.event('motor')}
  say(s,7);bag.logs.unshift(floors[stage]+'  ·  '+p.label+'\n'+s)
 }
 const wallAt=(x,z)=>grid[round(z/cell)]?.[round(x/cell)]!=='#'&&x>=0&&z>=0&&x<14*cell&&z<12*cell
@@ -1538,13 +1791,7 @@ function allowed(x,z){
  return !points.some(p=>!['G','S'].includes(p.k)&&!(stage===5&&p.k==='X')&&Math.abs(x-p.x)<1.03&&Math.abs(z-p.z)<.7)
 }
 function map(){
- let c=$('map').getContext('2d');c.fillStyle='#0b1015';c.fillRect(0,0,270,234)
- grid.forEach((r,j)=>[...r].forEach((k,i)=>{if(k!=='#'){c.fillStyle='#354748';c.fillRect(i*18,j*18,18,18)}}))
- for(let p of points){
- if(p.done||'GS'.includes(p.k))continue
- c.fillStyle=p===target()?'#ffcc67':p.k==='X'?'#63ff9b':p.k==='H'?'#9cabb3':'#e8eeee'
- c.font='bold 15px sans-serif';c.textAlign='center';c.fillText(p===target()?'◆':p.k==='H'?'■':p.k==='X'?'↑':'+',9+p.x/cell*18,14+p.z/cell*18)}
- c.save();c.translate(9+player.x/cell*18,9+player.z/cell*18);c.rotate(-yaw);c.fillStyle='#45faff';c.beginPath();c.moveTo(0,-9);c.lineTo(6,7);c.lineTo(-6,7);c.fill();c.restore()
+ $('log').dataset.entries=String(bag.logs.length)
  $('log').textContent='서버 자료 '+(+bag.data)+'/1　피험자 기록 '+(+bag.file)+'/1\n\n'+bag.logs.join('\n\n')
 }
 function tick(dt){
@@ -1575,9 +1822,8 @@ function tick(dt){
  if(bag.battery>0){
  bag.battery=Math.max(0,bag.battery-dt*((bag.lamp?.12:0)+($('phone').hidden?0:.21)))
  if(!bag.battery){bag.lamp=false;$('phone').hidden=true}
- if(time>nextCall&&awake()){nextCall=time+35
- if(bag.ring!==2){noise(bag.ring?11:100);fx.event(bag.ring?'buzz':'ring');say('수신 전화  /  '+(bag.ring?'진동':'벨소리')+(mobile?'　도구에서 무음 전환':'　 V 무음 전환'))}}
  }
+ tension(dt)
  hunt(dt,d,hold)
  if(active){music.pump(awake()?d:100,alert);fx.update(dist(player,enemy),hold,dt)}
  if(time>=nextHud){
@@ -1587,11 +1833,13 @@ function tick(dt){
  if(mobile)updateTouch(p,hold,run)
  else $('hint').textContent=hidden?'E  나오기　·　Space  숨 참기':p?'E　'+p.label+(p.k==='H'?'에 숨기':''):''
  $('zone').textContent=['B1','1F','2F','3F','4F','RF'][stage]+'　/　'+floors[stage]
- $('goal').textContent=wait>0?'착륙까지 '+Math.ceil(wait)+'초':target().label+' '+(target().k==='X'?'이동':'조사')+(mobile?'':'　 ·　M 지도')
+ const risky=hp>105||exhaust>0
+ $('goal').textContent=wait>0?'착륙까지 '+Math.ceil(wait)+'초':(hidden||p?.k==='H')&&risky?'심박 노출 위험 · 숨을 참아도 들립니다':hidden?'은신 중':mobile?'':'M　평면도 · 기록'
+ $('goal').style.color=(hidden||p?.k==='H')&&risky?'#ff9e86':''
  $('mode').textContent=['벨소리','진동','무음'][bag.ring]+'　▰ '+Math.ceil(bag.battery)+'%'+(mobile?'':'　'+(bag.lamp?'☀':''))
  let stats='<b style="color:'+(hp>128?'#ff6058':'#a2ebdd')+'">♥ '+(bag.band?round(hp)+' BPM':hp>128?'위험':hp>95?'긴장':'안정')+'　 O₂ '+round(air)+'%　 '+(hold?'숨 참는 중':exhaust>0?'과호흡':'')+'</b>'+(mobile?'':'<br><br>Q 유인 '+bag.decoys+'　 1 진정제 '+bag.med)+'　'+['','기척','조사 중','추적 중','발각!'][alert]
  if(stats!==lastStats)$('stats').innerHTML=lastStats=stats
- $('msg').style.left=$('phone').hidden?'50%':'32%';$('msg').style.maxWidth=$('phone').hidden?'75%':'54%';if(!$('phone').hidden)map()
+ $('msg').style.left=$('phone').hidden?'50%':'32%';$('msg').style.maxWidth=$('phone').hidden?'75%':'54%';if(!$('phone').hidden&&$('log').dataset.entries!==String(bag.logs.length))map()
  $('lens').style.boxShadow='inset 0 0 '+(hidden?'22vmin 4vmin #000d':round(hp/6)+'vw '+(hp>130?'#760000a6':'#0006'))
  }
  flash=Math.max(0,flash-dt)
@@ -1606,6 +1854,11 @@ function tick(dt){
 }
 onkeydown=e=>{
  if(!active)return
+ if(pinOpen){
+  e.preventDefault()
+  if(!e.repeat)pinPress(({Escape:'close',Backspace:'back',Delete:'back',Enter:'enter'})[e.key]||e.key)
+  return
+ }
  keys[e.code]=true
  if(e.repeat)return
  action(e.code)
@@ -1618,7 +1871,7 @@ function action(code){
  say(economy?'그래픽 · 성능 우선':'그래픽 · 자동',1.5);break
  case 'Escape':pause();break
  case 'KeyE':use();break
- case 'KeyM':if(bag.battery)fx.event('click');if(bag.battery)$('phone').hidden=!$('phone').hidden;break
+ case 'KeyM':if(bag.battery){fx.event('click');$('phone').hidden=!$('phone').hidden;if(!$('phone').hidden){$('phone').scrollTop=0;map()}}break
  case 'KeyF':if(bag.battery)fx.event('click');if(bag.battery)bag.lamp=!bag.lamp;break
  case 'KeyV':fx.event('click');bag.ring=(bag.ring+1)%3;break
  case 'Digit1':if(bag.med){bag.med--;fx.event('pill');sedated=7;say('진정제 사용')};break
@@ -1629,10 +1882,10 @@ function action(code){
  }break
  }}
 onkeyup=e=>keys[e.code]=false
-onmousemove=e=>{if(!mobile&&active&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.0023;pitch=Math.max(-1.28,Math.min(1.28,pitch-e.movementY*.0023))}}
+onmousemove=e=>{if(!mobile&&!pinOpen&&active&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.0023;pitch=Math.max(-1.28,Math.min(1.28,pitch-e.movementY*.0023))}}
 onblur=pause
-document.onpointerlockchange=()=>{if(!mobile&&!document.pointerLockElement&&active)pause()}
-R.domElement.onclick=()=>{if(!mobile&&active&&!document.pointerLockElement)R.domElement.requestPointerLock?.()}
+document.onpointerlockchange=()=>{if(!mobile&&!document.pointerLockElement&&active&&!pinOpen)pause()}
+R.domElement.onclick=()=>{if(!mobile&&!pinOpen&&active&&!document.pointerLockElement)R.domElement.requestPointerLock?.()}
 // Touch pointers own their actions independently so releasing a thumb never stops the other.
 const fingers=new Map(),stick=$('stick'),toolButtons=[...$('tools').children]
 function openTools(open){
@@ -1702,7 +1955,7 @@ function resetTouch(){
 function setupTouch(){
  const screen=R.domElement
  function press(e){
-  if(!active||e.button!==0)return
+  if(!active||pinOpen||e.button!==0)return
   const el=e.currentTarget
   if([...fingers.values()].some(f=>f.el===el))return
   if(el===screen&&!$('tools').hidden){openTools(false);return}
@@ -1743,6 +1996,7 @@ function setupTouch(){
  })
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 }
+setupPin()
 if(mobile)setupTouch()
 setupGraphics();setupGlow();bag={};load(0)
 panel('CLINICAL TRIAL CENTER    /    B1','PULSE','뛰면 들킨다. 멈추면 따라잡힌다.\n심장 소리를 숨기고 옥상 헬기장까지 살아서 올라가세요.',[['실험실에서 깨어나기　 →',fresh]])
@@ -1777,7 +2031,10 @@ requestAnimationFrame(render)
 
 
 
+
+
 </script></body></html>
+
 
 
 
