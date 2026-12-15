@@ -484,9 +484,9 @@ function createCinema(hdr){
   if(depth)rt.depthTexture=new T.DepthTexture(1,1)
   return rt
  }
- const frame=target(true),bloomA=target(),bloomB=target(),screen=new T.Scene(),camera=new T.Camera()
+ const frame=target(true),bloomA=target(),bloomB=target(),haze=target(),screen=new T.Scene(),camera=new T.Camera()
  const mirror=new T.PerspectiveCamera(),reflected=new T.WebGLRenderTarget(1,1,{type:frame.texture.type})
- const uniforms={image:{value:null},bloom:{value:null},depth:{value:frame.depthTexture},
+ const uniforms={image:{value:null},bloom:{value:null},hazeMap:{value:null},depth:{value:frame.depthTexture},
   reflectionMap:{value:reflected.texture},wetMap:{value:ground.userData.rough},reflectFloor:{value:false},
   texel:{value:new T.Vector2()},direction:{value:new T.Vector2()},pass:{value:0},time:{value:0},
   inverseProjection:{value:cam.projectionMatrixInverse},world:{value:cam.matrixWorld},
@@ -497,7 +497,7 @@ function createCinema(hdr){
    void main(){uvScreen=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader:`precision highp float;
    varying vec2 uvScreen;
-   uniform sampler2D image,bloom,depth;
+   uniform sampler2D image,bloom,depth,hazeMap;
    uniform sampler2D reflectionMap,wetMap;
    uniform bool reflectFloor,inLocker;
    uniform vec2 texel,direction;
@@ -522,13 +522,34 @@ function createCinema(hdr){
      c+=(texture2D(image,uv+d*3.230769).rgb+texture2D(image,uv-d*3.230769).rgb)*.070270;
      gl_FragColor=vec4(c,1.);return;
     }
-    vec2 edge=uv-.5,offset=edge*dot(edge,edge)*.004;
-    vec3 c=vec3(texture2D(image,uv+offset).r,texture2D(image,uv).g,texture2D(image,uv-offset).b);
-    c+=texture2D(bloom,uv).rgb*.36;
     float z=texture2D(depth,uv).x;
     vec4 view=inverseProjection*vec4(uv*2.-1.,z*2.-1.,1.);view/=view.w;
     vec3 origin=world[3].xyz,endpoint=(world*view).xyz;
     vec3 ray=normalize(endpoint-origin);
+    if(pass==3){
+     float distanceLimit=min(length(endpoint-origin),18.);
+     vec3 mist=vec3(0.);
+     float jitter=hash(gl_FragCoord.xy);
+     float stepSize=distanceLimit/(quality<.5?6.:12.);
+     vec3 advance=ray*stepSize;
+     vec3 p=origin+advance*jitter;
+     for(int i=0;i<12;i++){
+      if(quality<.5&&i>=6)break;
+      vec3 v=p-torch;
+      float d2=max(dot(v,v),.00001);
+      float cone=smoothstep(.89,.985,dot(v,axis)*inversesqrt(d2));
+      float density=.75+.25*sin(p.x*1.7+time*.13)*sin(p.z*.8+p.y*2.);
+      mist+=vec3(.96,.92,.78)*cone*power/(1.+d2*.22)*density*.00075;
+      vec3 red=p-emergencyPosition;
+      float r2=dot(red,red);
+      mist+=vec3(1.,.045,.012)*emergencyPower*max(0.,1.-sqrt(r2)*.22)/(1.+r2)*.002;
+      p+=advance;
+     }
+     gl_FragColor=vec4(mist*stepSize,1.);return;
+    }
+    vec2 edge=uv-.5,offset=edge*dot(edge,edge)*.004;
+    vec3 c=vec3(texture2D(image,uv+offset).r,texture2D(image,uv).g,texture2D(image,uv-offset).b);
+    c+=texture2D(bloom,uv).rgb*.36;
     if(reflectFloor && abs(endpoint.y)<.003 && ray.y<0.){
      vec3 surface=texture2D(wetMap,endpoint.xz*.19).rgb;
      vec2 ripple=(surface.rb-.5)*vec2(.009,.028);
@@ -539,21 +560,7 @@ function createCinema(hdr){
      float fresnel=.08+.6*pow(max(0.,1.+ray.y),3.);
      c=mix(c,reflectedLight,fresnel*(1.-smoothstep(.16,.74,surface.g)));
     }
-    float distanceLimit=min(length(endpoint-origin),18.);
-    vec3 mist=vec3(0.);
-    float jitter=hash(gl_FragCoord.xy);
-    float stepSize=distanceLimit/(quality<.5?8.:16.);
-    for(int i=0;i<16;i++){
-     if(quality<.5&&i>=8)break;
-     vec3 p=origin+ray*(float(i)+jitter)*stepSize;
-     vec3 fromTorch=p-torch;
-     float d=length(fromTorch),cone=smoothstep(.89,.985,dot(normalize(fromTorch),axis));
-     float density=.75+.25*sin(p.x*1.7+time*.13)*sin(p.z*.8+p.y*2.);
-     mist+=vec3(.96,.92,.78)*cone*power/(1.+d*d*.22)*density*stepSize*.00075;
-     float redDistance=length(p-emergencyPosition);
-     mist+=vec3(1.,.045,.012)*emergencyPower*max(0.,1.-redDistance*.22)/(1.+redDistance*redDistance)*stepSize*.002;
-    }
-    c+=mist;
+    c+=texture2D(hazeMap,uv).rgb;
     c*=mix(vec3(.92,1.,1.035),vec3(1.04,1.,.94),smoothstep(.05,.8,dot(c,vec3(.2126,.7152,.0722))));
     c=aces(c*.92*brightness);
     c*=1.-smoothstep(.16,.72,length(edge*vec2(1.08,1.)))*.52;
@@ -564,20 +571,56 @@ function createCinema(hdr){
    }`})
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material))
  const size=new T.Vector2()
+ let warmedModes=false
+ function prepareMode(low){
+  light.castShadow=!low
+  R.compile(scene,cam)
+ }
  function draw(source,destination,pass){
   uniforms.image.value=source.texture;uniforms.pass.value=pass
   uniforms.bloom.value=pass===2?bloomA.texture:null
+  uniforms.hazeMap.value=pass===2?haze.texture:null
   uniforms.texel.value.set(1/source.width,1/source.height)
   R.setRenderTarget(destination);R.render(screen,camera)
  }
  return {
+  prepare(){
+   // Match the color space and light set of the actual render targets.
+   // The renderer starts parallel linking without waiting for readback.
+   const prev=R.getRenderTarget()
+   R.setRenderTarget(frame)
+   if(warmedModes&&stage!==5)prepareMode(!economy)
+   prepareMode(economy)
+   R.compile(screen,camera)
+   R.setRenderTarget(null)
+   R.compile(screen,camera)
+   R.setRenderTarget(prev)
+  },
+  warmMenu(){
+   if(!R.extensions.has('KHR_parallel_shader_compile')||mobile||stage!==0)return
+   if(!menu&&reel?.kind!=='opening')return
+   // Upload the large shared textures during the title / intro, not while
+   // turning a corner. Only the likely startup mode is needed immediately.
+   for(const map of [ground,wall,metal]){
+    R.initTexture(map);R.initTexture(map.userData.relief);R.initTexture(map.userData.rough)
+   }
+   const prev=R.getRenderTarget()
+   R.setRenderTarget(frame)
+   prepareMode(!economy)
+   prepareMode(economy)
+   R.setRenderTarget(prev)
+   warmedModes=true
+  },
   resize(){R.getDrawingBufferSize(size);frame.setSize(size.x,size.y)
-   reflected.setSize(Math.max(1,size.x>>1),Math.max(1,size.y>>1))
+   reflected.setSize(Math.max(1,Math.floor(size.x/3)),Math.max(1,Math.floor(size.y/3)))
    const divisor=economy?6:4
+   // Scatter light at half resolution, leaving text and surfaces sharp.
+   const step=economy?3:2
+   haze.setSize(Math.max(1,Math.floor(size.x/step)),Math.max(1,Math.floor(size.y/step)))
    for(const rt of [bloomA,bloomB])rt.setSize(Math.max(1,Math.floor(size.x/divisor)),Math.max(1,Math.floor(size.y/divisor)))},
   render(){
    R.setRenderTarget(frame);R.render(scene,cam)
-   uniforms.reflectFloor.value=!!floorBatch&&!economy
+   uniforms.reflectFloor.value=!!floorBatch&&!economy&&scale>.7
    if(uniforms.reflectFloor.value){
     // Mirroring the camera across y=0 flips the image vertically.
     mirror.projectionMatrix.copy(cam.projectionMatrix)
@@ -595,9 +638,10 @@ function createCinema(hdr){
    uniforms.torch.value.copy(light.position);uniforms.axis.value.subVectors(light.target.position,light.position).normalize()
    uniforms.emergencyPower.value=emergency?.intensity||0
    if(emergency)uniforms.emergencyPosition.value.copy(emergency.position)
-   uniforms.quality.value=economy?0:1
+   uniforms.quality.value=economy||scale<=.7?0:1
    uniforms.inLocker.value=!!hidden
    uniforms.brightness.value=prefs.brightness/100
+   draw(frame,haze,3)
    draw(frame,null,2)
   }
  }
@@ -685,7 +729,7 @@ function buildListener(){
  }
  const chest=bone(),skull=bone(chest,'skull'),limbs=[]
  const {sin,cos,PI}=Math,tau=2*PI
- const limbRings=[]
+ const limbRings=[],farIndices=[]
  function patch(b,n,m,sample,flip=false){
   const first=positions.length/3
   for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
@@ -698,6 +742,19 @@ function buildListener(){
     if(flip)indices.push(l-1,k-1,l,l,k-1,k)
     else indices.push(l-1,l,k-1,l,k,k-1)
    }
+  }
+  // Reuse the same normals, UVs and skin weights at a distance. Keep each
+  // seam closed and preserve the elbow and knee rings through the bend.
+  const stride=n>=36?3:2
+  for(let y=0;y<m;){
+   const next=Math.min(m,y+(m===60&&y>=18&&y<=31?1:stride))
+   for(let x=0;x<n;x+=stride){
+    const a=first+y*(n+1)+x,b=a+Math.min(n-x,stride)
+    const c=a+(next-y)*(n+1),d=c+b-a
+    if(flip)farIndices.push(a,c,b,b,c,d)
+    else farIndices.push(a,b,c,b,d,c)
+   }
+   y=next
   }
  }
  // Smoothly interpolate the measured cross-sections without polygonal ridges.
@@ -735,7 +792,7 @@ function buildListener(){
   return [x*.001,-y*.00091,z+depth*f+front*shape,px/352,py/448,
    [shade*.94,shade,shade*.99]]
  })
- const faceCount=indices.length
+ const faceCount=indices.length,farFaceCount=farIndices.length
  const skin=[0,0,.16,.173,.174],gown=[1,0,.098,.132,.142],pants=[0,1,.087,.096,.112],gauze=[1,1,.105,.12,.123]
  function surface(mat,u,v,shade=1){
   const [col,row,r,g,b]=mat
@@ -846,6 +903,11 @@ function buildListener(){
  for(const [index] of limbRings)rest[index]=positions[index]
  geo.addGroup(0,faceCount,0)
  geo.addGroup(faceCount,indices.length-faceCount,1)
+ const farGeo=new T.BufferGeometry()
+ for(const [name,data] of Object.entries(geo.attributes))farGeo.setAttribute(name,data)
+ farGeo.setIndex(farIndices)
+ farGeo.addGroup(0,farFaceCount,0)
+ farGeo.addGroup(farFaceCount,farIndices.length-farFaceCount,1)
  const loader=new T.TextureLoader()
  function material(face){
   const map=loader.load(face?faceAtlas:tissueAtlas)
@@ -905,6 +967,11 @@ function buildListener(){
   root.rotation.y=0;root.position.set(enemy.x,0,enemy.z)
  }
  function pose(dt,at=enemy,travel=null){
+  if(at===enemy&&player){
+   const range=dist(at,player)
+   if(range>8)mesh.geometry=farGeo
+   else if(range<7)mesh.geometry=geo
+  }
   const distance=active?(travel??Math.hypot(root.position.x-at.x,root.position.z-at.z)):0
   root.position.set(at.x,0,at.z)
   const move=distance<.4?distance:0
@@ -2735,6 +2802,11 @@ function createEffects(ctx,output){
 
 </script><dialog id="patches" aria-labelledby="patchHeading"><header><strong id="patchHeading">PULSE　/　패치노트</strong><form method="dialog"><button autofocus>닫기　×</button></form></header><div id="history" tabindex="0"></div></dialog><script>
 const patches=[
+ {version:'0.6.4',date:'2026.12.16',title:'화면 끊김 개선',changes:[
+ '타이틀과 오프닝에서 그래픽 효과를 미리 준비하고 층이 바뀔 때 재사용하도록 했습니다.',
+ '조명 안개와 바닥 반사의 처리량을 줄이고, 멀리 있는 크리처는 더 적은 수의 삼각형으로 그립니다. 근접 모델과 추격 판정은 유지했습니다.',
+ '프레임이 계속 떨어지면 자동 그래픽 모드가 더 빠르게 해상도를 조절하고, 부하가 심할 때 바닥 반사와 먼지를 잠시 끕니다.'
+ ]},
  {version:'0.6.3',date:'2026.12.15',title:'멈춘 시계',changes:[
  '원내 전화, 감시 카메라, 벽시계, 근무 가방과 탕비실 용품을 벽과 기존 가구에 배치했습니다. 침구의 결, 의료기기 화면과 가구 아래 그림자를 다듬었습니다.',
  '크리처는 가구 사이로 지나갈 공간이 있으면 곧장 따라옵니다. 낮은 정수기와 이동식 모니터가 크리처의 시야를 가리던 문제를 고쳤습니다.'
@@ -3865,7 +3937,9 @@ function radioCall(id){
 
 </script><script>
 'use strict'
-const T=THREE,$=id=>document.getElementById(id),R=new T.WebGLRenderer({antialias:true}),cam=new T.PerspectiveCamera(73,1,.04,75)
+// Geometry renders into the offscreen frame. The canvas only draws a
+// fullscreen quad, so multisampling its edges adds cost without smoothing it.
+const T=THREE,$=id=>document.getElementById(id),R=new T.WebGLRenderer({antialias:false}),cam=new T.PerspectiveCamera(73,1,.04,75)
 document.body.prepend(R.domElement)
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(any-pointer:fine)').matches
 document.documentElement.classList.toggle('touch',mobile)
@@ -3884,10 +3958,12 @@ function adapt(ms){
  if(!active||reel||ms>350||ms<=0)return
  sampleMs+=ms;samples++
  if(ms>22)slowFrames++
- if(sampleMs<1600)return
+ // React to sustained drops before the next room. Ignore isolated slow
+ // frames, such as the first draw after a window resize.
+ if(sampleMs<800||samples<8)return
  const minimum=economy?.76:.64
- if(slowFrames>samples*.22&&scale>minimum){
-  stableMs=0;scale=Math.max(minimum,scale-.12);resize()
+ if(slowFrames>samples*.16&&scale>minimum){
+  stableMs=0;scale=Math.max(minimum,scale-(sampleMs/samples>30?.2:.12));resize()
  }else if(scale<1&&slowFrames<=samples*.03&&sampleMs/samples<18.6){
   stableMs+=sampleMs
   if(stableMs>=6200){scale=Math.min(1,scale+.06);stableMs=0;resize()}
@@ -4001,6 +4077,8 @@ function bake(){
    metalness:steel?.78:0,envMapIntensity:wet?.75:steel?1.1:.22,
    clearcoat:wet?.78:steel?.15:0,clearcoatRoughnessMap:wet?color.userData.rough:null,clearcoatRoughness:.68})
   let m=new T.InstancedMesh(cube,mat,list.length)
+  // Solid walls first so equipment in adjacent rooms fails the early depth test.
+  m.renderOrder=color===wall?-3:steel?-2:-1
   if(wet)floorBatch=m
   m.castShadow=m.receiveShadow=true
   list.forEach((v,i)=>m.setMatrixAt(i,v));scene.add(m)
@@ -4037,7 +4115,7 @@ function load(n){
  // Reuse the same skinned mesh and its texture across floors.
  body?.removeFromParent()
  emergency=null;light?.shadow.dispose();stalk=scare=0;stage=n;grid=prepareRooms(n);points=[];boxes=new Map()
- if(scene)scene.traverse(m=>{if(m.isInstancedMesh)m.dispose();if(m.material){if(![glow,wall,metal,ground].includes(m.material.map))m.material.map?.dispose();m.material.dispose();if(!m.isSprite&&m.geometry!==cube&&m.geometry!==sphere)m.geometry.dispose();}})
+ const previous=scene
  scene=new T.Scene();let roof=n===5
  scene.environment=reflection?.texture||null
  scene.background=new T.Color(roof?0x172332:0x030708);scene.fog=new T.FogExp2(roof?0x172332:0x061014,roof?.039:.072)
@@ -4075,6 +4153,15 @@ function load(n){
  }
  yaw=pitch=time=step=progress=wait=alert=linger=beat=foot=exhaust=sedated=flash=0
  resetHunt();atmosphere(roof);bake();creature()
+ // Hold shader references until the incoming floor has reused them.
+ cinema.prepare()
+ previous?.traverse(m=>{
+  if(m.isInstancedMesh)m.dispose()
+  if(!m.material)return
+  if(![glow,wall,metal,ground].includes(m.material.map))m.material.map?.dispose()
+  m.material.dispose()
+  if(!m.isSprite&&m.geometry!==cube&&m.geometry!==sphere)m.geometry.dispose()
+ })
  if(n===1||n===2||n===4)yaw=Math.PI
  hidden=aim=null;hp=84;air=100;dead=false;bag.lamp=bag.battery>0;$('phone').hidden=true
  closePin(false);resetTension();drawPlan()
@@ -4190,10 +4277,10 @@ function tick(dt){
  if(time>until&&$('msg').textContent)$('msg').textContent=''
  let p=nearby()
  if(mobile)updateTouch(p,hold,run)
- else $('hint').textContent=hidden?'E  나오기　·　Space  숨 참기':p?'E　'+p.label+(p.k==='H'?'에 숨기':''):''
- $('zone').textContent=['B1','1F','2F','3F','4F','RF'][stage]+'　/　'+floors[stage]
+ else label('hint',hidden?'E  나오기　·　Space  숨 참기':p?'E　'+p.label+(p.k==='H'?'에 숨기':''):'')
+ label('zone',floorCode(stage)+'　/　'+floors[stage])
  const risky=hp>105||exhaust>0
- $('goal').textContent=wait>0?'착륙까지 '+Math.ceil(wait)+'초':(hidden||p?.k==='H')&&risky?'심박 노출 위험 · 숨을 참아도 들립니다':hidden?'은신 중':mobile?'':'M　평면도 · 기록'
+ label('goal',wait>0?'착륙까지 '+Math.ceil(wait)+'초':(hidden||p?.k==='H')&&risky?'심박 노출 위험 · 숨을 참아도 들립니다':hidden?'은신 중':mobile?'':'M　평면도 · 기록')
  $('goal').style.color=(hidden||p?.k==='H')&&risky?'#ff9e86':''
  vitals(hold)
  $('msg').style.left=$('phone').hidden?'50%':'32%';$('msg').style.maxWidth=$('phone').hidden?'75%':'54%';if(!$('phone').hidden&&$('log').dataset.entries!==String(bag.logs.length))map()
@@ -4418,6 +4505,7 @@ setupSession();setupFilm();setupPin()
 if(mobile)setupTouch()
 setupGraphics();setupGlow();bag={};load(0)
 titleScreen()
+setTimeout(()=>cinema.warmMenu(),850)
 let prev=performance.now()
 function render(now){
  const elapsed=Math.max(0,now-prev)
@@ -4432,7 +4520,7 @@ function render(now){
  if(!active){requestAnimationFrame(render);return}
  light.shadow.needsUpdate=light.intensity>0&&!economy
  light.castShadow=!economy
- dust.visible=!economy
+ dust.visible=!economy&&scale>.7
  body.visible=awake()||stage===5&&progress>0
  animateScene(dt)
  if(stage===5){rotor.parent.visible=progress>0;rotor.parent.position.y=wait*.65;rotor.rotation.y+=dt*19}
