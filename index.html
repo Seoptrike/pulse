@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
  -->
-<html lang="ko"><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzA3MTcxOSIvPjxwYXRoIGQ9Ik0yIDE3aDhsMy0xMSA1IDIwIDMtOWg5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZjUxNGMiIHN0cm9rZS13aWR0aD0iMyIvPjwvc3ZnPg=="><title>PULSE  /  임상시험센터</title>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzA3MTcxOSIvPjxwYXRoIGQ9Ik0yIDE3aDhsMy0xMSA1IDIwIDMtOWg5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZjUxNGMiIHN0cm9rZS13aWR0aD0iMyIvPjwvc3ZnPg=="><title>PULSE  /  임상시험센터</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#030709;color:#ebf4ef;font:16px 'Malgun Gothic',sans-serif;overflow:hidden;user-select:none}canvas{display:block}#lens,#panel,#hud{position:fixed;inset:0;pointer-events:none}
 #panel{background:linear-gradient(90deg,#020708ef,#04090b93 41%,transparent 84%);display:flex;flex-direction:column;justify-content:center;align-items:start;padding:0 8vw;pointer-events:auto}
@@ -41,13 +41,113 @@ footer{position:absolute;bottom:6vh;color:#9faeb1;font-size:14px;line-height:2}
 #history{overflow:auto;max-height:calc(82vh - 80px);padding:0 26px;scrollbar-color:#426762 #081213}
 #history section{padding:22px 0;border-bottom:1px solid #243839}
 #history h3{margin:8px 0}#history ul{padding-left:20px;line-height:1.75;font-size:15px;color:#c2d2d2;margin:8px 0 0;word-break:keep-all}
-#history li+li{margin-top:6px}</style>
+#history li+li{margin-top:6px}
+#credit{position:absolute;bottom:1.6vh;left:8vw;color:#a0b4b3;font:12px Consolas,monospace}
+#touchPad,#turn,#closeMap,#touchGuide{display:none}
+.touch{--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right));--t:max(12px,env(safe-area-inset-top));--b:max(14px,env(safe-area-inset-bottom));--mint:#a5f2e2;--unit:clamp(52px,14vh,76px);overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.touch body>canvas,.touch #touchPad{touch-action:none}
+.touch button{touch-action:manipulation}
+.touch #panel{padding:var(--t) max(6vw,var(--r)) var(--b) max(6vw,var(--l))}
+.touch footer{display:none}
+.touch #tag{font-size:clamp(10px,2.6vh,14px);letter-spacing:1.5px}
+.touch h1{font-size:clamp(32px,15vh,112px);margin:3vh 0 1vh}
+.touch #panel>svg{width:min(46vw,300px);height:7vh}
+.touch #desc{font-size:clamp(13px,3.6vh,18px);line-height:1.55;margin:3vh 0 4vh}
+.touch #buttons button{padding:0 18px;min-height:44px;margin:0 9px 0 0;font-size:14px}
+.touch #openNotes{right:var(--r);top:var(--t);font-size:11px;letter-spacing:.5px;padding:0 12px;height:42px}
+.touch #panel #credit{bottom:5px;left:max(6vw,var(--l));font-size:clamp(8px,1.25vw,11px);opacity:.78}
+.touch #touchGuide{display:block;margin-top:4vh;line-height:1.6;font-size:clamp(11px,3vh,15px);color:#bdd1d0;text-shadow:0 1px 4px black}
+.touch #hud{padding:var(--t) var(--r) var(--b) var(--l);background:linear-gradient(#01090bad,transparent 27%,transparent 70%,#01090b8a);font-size:13px}
+.touch #zone,.touch #mode,.touch #stats b{letter-spacing:.4px;font-size:clamp(11px,3vh,14px);line-height:1.5}
+.touch #goal{margin:3px 0;font-size:clamp(13px,3.4vh,17px)}
+.touch #mode{margin:11px 104px 0 0}
+.touch #stats{bottom:var(--b);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:12px}
+.touch #hint{top:55%;font-size:13px;white-space:nowrap;padding:5px 10px;color:var(--mint)}
+.touch #msg{width:min(43vw,540px);bottom:20%;font-size:clamp(12px,3.4vh,16px);line-height:1.48;word-break:keep-all;text-shadow:0 1px 4px black,0 1px 9px black}
+.touch #touchPad{display:block;position:absolute;inset:var(--t) var(--r) var(--b) var(--l);pointer-events:none}
+#touchPad button,.touch #closeMap{margin:0;padding:0;letter-spacing:0;display:flex;align-items:center;justify-content:center;gap:3px;background:#061617ae;color:#dfefeb;border:1px solid #b3dbdb63;box-shadow:inset 0 0 12px #80fff50a,0 2px 12px #0003;pointer-events:auto;min-width:44px;min-height:44px;font:600 11px sans-serif;border-radius:50%;touch-action:none}
+#touchPad #tools button:not(:disabled).pressed{background:#275652}
+#touchPad svg,.touch #closeMap svg,#turn svg{width:22px;height:22px;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.65;fill:none}
+#touchPad .actions{position:absolute;right:1vw;bottom:1vh;width:calc(2.52 * var(--unit));height:calc(2.52 * var(--unit))}
+#touchPad .actions button{position:absolute;flex-direction:column;width:var(--unit);height:var(--unit)}
+#touchPad #useBtn{right:0;bottom:0;width:calc(1.34 * var(--unit));height:calc(1.34 * var(--unit));color:var(--mint);border-color:#9feddbb3;box-shadow:0 0 0 4px #b5ece71a}
+#touchPad #useBtn svg{width:27px;height:27px}
+#holdBreath{bottom:0;left:0}
+#lampBtn{right:0;top:0}
+#touchPad button[aria-pressed=true],#touchPad button.pressed{background:#164b48c9;border-color:#8ee6d7;color:var(--mint)}
+#touchPad button:disabled{opacity:.5}
+#touchPad .quick{position:absolute;right:0;top:0;display:flex;gap:7px}
+#touchPad .quick button{border-radius:13px}
+#touchPad #tools{position:absolute;right:0;top:50px;padding:7px;background:#061213f5;border:1px solid #94d1cd63;border-radius:15px;display:grid;grid-template-columns:repeat(2,1fr);gap:5px;pointer-events:auto}
+#touchPad #tools button{border-radius:9px;min-width:94px;height:clamp(50px,16vh,76px);font-size:13px;flex-direction:column;background:#143030ab;border:1px solid #a3d2cb26}
+#tools span{color:var(--mint);font-size:11px;font-weight:500}
+#touchPad #stick{pointer-events:auto;position:absolute;bottom:2vh;left:1.8vw;width:clamp(116px,33vh,184px);aspect-ratio:1;border-radius:50%;border:1px solid #c7ebe95c;background:radial-gradient(circle,#0a1d2191 44%,#6487863b 45%,#061b1d78 47% 60%,#86e1d11a 61%);box-shadow:0 0 0 5px #a5e9e50b;touch-action:none}
+#stick:before{content:"";position:absolute;inset:-1px;border-radius:inherit;background:repeating-conic-gradient(from -6deg,#c1e8e7ae 0 12deg,transparent 12deg 90deg);mask:radial-gradient(transparent 67%,black 68%)}
+#stick i{position:absolute;inset:32%;border-radius:50%;background:#9cceca51;border:1px solid #d7fffbc4;box-shadow:inset 0 0 14px #c4ffff21,0 1px 9px #0005}
+#stick span{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);font-size:12px;color:var(--mint);white-space:nowrap}
+.touch #phone{z-index:2;right:var(--r);top:var(--t);max-height:calc(100% - var(--t) - var(--b));width:min(310px,47vw);border:1px solid #719995;padding:0 12px 12px;border-radius:14px;font-size:12px;touch-action:pan-y;overscroll-behavior:contain}
+.touch #phone header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#081415}
+.touch #phone canvas{max-width:100%;height:auto;margin:4px auto}
+.touch #phone b{font-size:12px;letter-spacing:0}
+.touch #closeMap{background:none;border:0}
+.touch #phone:not([hidden])~#touchPad .actions,.touch #phone:not([hidden])~#touchPad .quick{display:none}
+@media(max-height:360px){
+ .touch #panel #credit{display:none}
+ .touch #touchGuide{margin-top:2vh}
+ .touch #msg{bottom:16%;width:39vw;font-size:11px}
+ .touch #stats{font-size:10px}
+ .touch #mode{font-size:10px}
+ .touch #hint{top:52%;font-size:11px}
+}
+@media(max-width:730px){
+ .touch #hud.tools-open #msg,.touch #hud.tools-open #hint{bottom:auto;top:24%;left:30%!important;width:48vw}
+ .touch #hud.tools-open #hint{top:54%;left:44%!important;width:auto}
+ .touch #hud:has(#phone:not([hidden])) #msg{top:22%;left:26%!important;bottom:auto;width:46vw}
+ .touch #hud:has(#phone:not([hidden])) #stats{left:var(--l);top:var(--t);bottom:auto;margin-top:39px;font-size:10px;letter-spacing:0}
+}
+@media(max-height:299px){
+ .touch #tag,.touch #panel>svg{display:none}
+ .touch #panel #touchGuide{font-size:10px;line-height:1.3}
+ #touchPad #tools{top:45px}
+ #touchPad #tools button{height:44px}
+ .touch #desc{margin:1vh 0 2vh}
+ .touch #msg{bottom:18%;font-size:10px}
+}
+@media(orientation:portrait){
+ .touch #turn{position:fixed;inset:0;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 50% 39%,#11272a,#020608 72%);color:#c2ddd9;z-index:4}
+ .touch #turn svg{width:58px;height:58px;stroke-width:1;color:var(--mint)}
+ .touch #turn b{letter-spacing:6px;font-size:18px}
+ .touch #turn span{font-size:15px}
+}
+</style>
 <body><div id="lens"></div>
 <div id="hud" hidden><b id="mode"></b><b id="zone"></b><h3 id="goal"></h3><div id="dot"></div><div id="hint"></div><div id="msg"></div><div id="stats"></div>
-<div id="phone" hidden><b>센터 내부망　/　안내도</b><canvas id="map" width="270" height="234"></canvas>▲ 현재 위치　◆ 목표　■ 은신처<br>＋ 물품·기록　　계단은 초록색<br><hr><div id="log"></div></div></div>
+<div id="phone" hidden><header><b>센터 내부망　/　안내도</b><button id="closeMap" data-key="KeyM" aria-label="안내도 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><canvas id="map" width="270" height="234"></canvas>▲ 현재 위치　◆ 목표　■ 은신처<br>＋ 물품·기록　　계단은 초록색<br><hr><div id="log"></div></div>
+<div id="touchPad">
+ <div id="stick"><i></i><span></span></div>
+ <div class="actions" id="actions">
+  <button id="lampBtn" data-key="KeyF" aria-label="손전등"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l8-8 3 3v4l-8 8-3-3 2-2zM8 8l5 5m4-8 2-2m-1 5h3M15 2v1"/></svg>조명</button>
+  <button id="holdBreath" aria-label="누르는 동안 숨 참기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8m0 0-4 4m4-4 4 4M9 8C7 5 4 10 3 14s-1 8 4 6l3-2V8m5 0c2-3 5 2 6 6s1 8-4 6l-3-2V8"/></svg>숨 참기</button>
+  <button id="useBtn" data-key="KeyE" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 8-9 9-12 4l-4-6c-1-2 1-3 2-2z"/></svg><span>조사</span></button>
+ </div>
+ <div class="quick">
+  <button id="toolsBtn" aria-label="도구" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+  <button id="pauseBtn" data-key="Escape" aria-label="일시정지"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+ </div>
+ <div id="tools" hidden>
+  <button data-key="KeyM">안내도<span>지도 · 기록</span></button>
+  <button data-key="KeyV">수신 설정<span></span></button>
+  <button data-key="KeyQ">소음 유인<span></span></button>
+  <button data-key="Digit1">진정제<span></span></button>
+  <button data-key="KeyB">배경음악<span></span></button>
+  <button data-key="KeyP">그래픽<span></span></button>
+ </div>
+</div>
+</div>
+<div id="turn"><b>PULSE</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14q2 0 2 2v6q0 2-2 2H5q-2 0-2-2V9q0-2 2-2zM18 11v2M6 5Q11 0 17 4h-3m4 15q-5 5-11 1h3"/></svg><span>휴대폰을 가로로 돌려주세요</span></div>
 <div id="panel"><small id="tag"></small><h1 id="title"></h1>
 <svg width="320" height="36" viewBox="0 0 320 36"><path stroke="#ff514c" stroke-width="2" fill="none" d="M0 19H53l7 -5 6 5h14l5 10 7 -28 7 34 6 -16h17q8 -12 17 0H320"/></svg>
-<p id="desc"></p><div id="buttons"></div><footer>WASD 이동　·　마우스 / ← → 시점　·　Shift 달리기　·　C 살금걷기　·　Space 숨 참기　·　E 조사 / 숨기<br>M 지도·기록　·　V 벨 / 진동 / 무음　·　F 조명　·　Q 소음 유인　·　1 진정제　·　B 음악　·　P 성능 모드　·　Esc 일시정지</footer><div style="position:absolute;bottom:1.6vh;left:8vw;color:#a0b4b3;font:12px Consolas,monospace">© 2026 SEOP. All rights reserved.　 Original concept &amp; story by SEOP　 ·　 Developed with AI assistance</div></div>
+<p id="desc"></p><div id="buttons"></div><footer>WASD 이동　·　마우스 / ← → 시점　·　Shift 달리기　·　C 살금걷기　·　Space 숨 참기　·　E 조사 / 숨기<br>M 지도·기록　·　V 벨 / 진동 / 무음　·　F 조명　·　Q 소음 유인　·　1 진정제　·　B 음악　·　P 성능 모드　·　Esc 일시정지</footer><div id="touchGuide">왼쪽 스틱은 살짝 밀면 살금걷기, 끝까지 밀면 달리기<br>오른쪽 드래그로 시점 이동　·　숨 참기는 길게 누르기</div><div id="credit">© 2026 SEOP. All rights reserved.　 Original concept &amp; story by SEOP　 ·　 Developed with AI assistance</div></div>
 <script>
 console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
@@ -91,7 +191,7 @@ function createCinema(hdr){
   texel:{value:new T.Vector2()},direction:{value:new T.Vector2()},pass:{value:0},time:{value:0},
   inverseProjection:{value:cam.projectionMatrixInverse},world:{value:cam.matrixWorld},
   torch:{value:new T.Vector3()},axis:{value:new T.Vector3()},power:{value:0},
-  emergencyPosition:{value:new T.Vector3()},emergencyPower:{value:0},quality:{value:1}}
+  emergencyPosition:{value:new T.Vector3()},emergencyPower:{value:0},quality:{value:1},inLocker:{value:false}}
  const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,toneMapped:false,
   vertexShader:`varying vec2 uvScreen;
    void main(){uvScreen=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -99,7 +199,7 @@ function createCinema(hdr){
    varying vec2 uvScreen;
    uniform sampler2D image,bloom,depth;
    uniform sampler2D reflectionMap,wetMap;
-   uniform bool reflectFloor;
+   uniform bool reflectFloor,inLocker;
    uniform vec2 texel,direction;
    uniform int pass;
    uniform float time,power,emergencyPower,quality;
@@ -158,6 +258,7 @@ function createCinema(hdr){
     c=aces(c*.92);
     c*=1.-smoothstep(.16,.72,length(edge*vec2(1.08,1.)))*.52;
     c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(vec3(.0031308),c));
+    if(inLocker)c+=.94*c*(1.-c)*(1.-c);
     c+=(hash(gl_FragCoord.xy+floor(time*24.)*vec2(3.1,7.7))-.5)*.016;
     gl_FragColor=vec4(c,1.);
    }`})
@@ -195,6 +296,7 @@ function createCinema(hdr){
    uniforms.emergencyPower.value=emergency?.intensity||0
    if(emergency)uniforms.emergencyPosition.value.copy(emergency.position)
    uniforms.quality.value=economy?0:1
+   uniforms.inLocker.value=!!hidden
    draw(frame,null,2)
   }
  }
@@ -752,12 +854,9 @@ function hunt(dt,d,hold){
  let v=Math.min(dist(t,enemy),dt*speed)
  enemy.x+=Math.sin(angle)*v;enemy.z+=Math.cos(angle)*v
  body.rotation.y+=Math.atan2(Math.sin(angle-body.rotation.y),Math.cos(angle-body.rotation.y))*Math.min(1,dt*12)
-  if(stalk<time){
+ if(stalk<time){
   stalk=time+listenerStep(alert)/speed
-  let pan=((enemy.x-player.x)*Math.cos(yaw)-(enemy.z-player.z)*Math.sin(yaw))/Math.max(.1,dist(enemy,player))
-  let volume=.37*Math.max(0,1-d/26)*(visible?1:.58)
-  fx.stalker(volume,pan*.92,visible)
-  
+  if(d<26)fx.stalker()
  }
 }
 
@@ -766,9 +865,9 @@ function hunt(dt,d,hold){
 
 </script><script>
 // PULSE / Residual — 16 bars in D, eight subdivisions per bar at 60 BPM.
-function createScore(ctx){
+function createScore(ctx,output){
  const master=ctx.createGain(),echo=ctx.createDelay(2),feedback=ctx.createGain(),damping=ctx.createBiquadFilter()
- master.gain.value=.54;master.connect(ctx.destination)
+ master.gain.value=.54;master.connect(output)
  echo.delayTime.value=.747;feedback.gain.value=.32;damping.frequency.value=1650
  echo.connect(damping).connect(feedback);feedback.connect(echo);feedback.connect(master)
  const layer=[1,0,0].map(value=>{
@@ -836,18 +935,24 @@ function cycleMusic(){
 </script><script>
 // Shared room reflections and filtered noise for the facility's sound effects.
 let fx
-function createEffects(ctx){
- const bus=ctx.createGain(),echo=ctx.createDelay(),wallFilter=ctx.createBiquadFilter(),tail=ctx.createGain()
- bus.gain.value=.78;bus.connect(ctx.destination)
- echo.delayTime.value=.103;tail.gain.value=.22;wallFilter.frequency.value=2400
- bus.connect(echo).connect(wallFilter).connect(tail);tail.connect(echo);tail.connect(ctx.destination)
+function createEffects(ctx,output){
+ const bus=ctx.createGain(),bodySound=ctx.createGain(),wallFilter=ctx.createBiquadFilter()
+ bus.gain.value=bodySound.gain.value=.78
+ bus.connect(output);bodySound.connect(output)
+ wallFilter.frequency.value=3100;bus.connect(wallFilter)
  const hiss=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples=hiss.getChannelData(0)
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
- let footSide=1,ambience=5,growl=2,rotorAt=0,previousHold=false
+ const creature=ctx.createBiquadFilter(),bearing=ctx.createStereoPanner(),range=ctx.createGain()
+ creature.Q.value=-3;range.gain.value=0
+ creature.connect(bearing).connect(range).connect(bus)
+ const voices=new Set()
  function emit(type,hz,end,d,v,pan,offset=0,attack=.006,q=1){
   if(v<=.0001)return
-  const t=ctx.currentTime+offset,g=ctx.createGain(),p=ctx.createStereoPanner()
-  p.pan.value=Math.max(-1,Math.min(1,pan));g.connect(p).connect(bus)
+  const t=ctx.currentTime+offset,g=ctx.createGain()
+  if(typeof pan==='number'){
+   const p=ctx.createStereoPanner()
+   p.pan.value=Math.max(-1,Math.min(1,pan));g.connect(p).connect(bus)
+  }else g.connect(pan)
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+attack)
   g.gain.exponentialRampToValueAtTime(.00001,t+d)
   const noise=type==='air',src=noise?ctx.createBufferSource():ctx.createOscillator()
@@ -859,6 +964,25 @@ function createEffects(ctx){
    src.type=type;freq=src.frequency;src.connect(g);src.start(t)
   }
   freq.setValueAtTime(hz,t);freq.exponentialRampToValueAtTime(end,t+d);src.stop(t+d+.01)
+  voices.add(src);src.onended=()=>voices.delete(src)
+ }
+ function airLoop(pan,rate,destination=bus){
+  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain(),p=ctx.createStereoPanner()
+  src.buffer=hiss;src.loop=true;src.playbackRate.value=rate
+  filter.type='bandpass';filter.Q.value=1.4;level.gain.value=0;p.pan.value=pan
+  src.connect(filter).connect(level).connect(p).connect(destination);src.start(0,Math.random()*2)
+  return {freq:filter.frequency,gain:level.gain}
+ }
+ const lungs=airLoop(0,1,bodySound),draft=[airLoop(-.73,.78),airLoop(.73,.93)]
+ let footSide=1,ambience,growl,rotorAt,previousHold,phase,lastRoomSound,nextMix
+ function heartbeat(bpm,hold){
+  const strength=(.134+(bpm-64)*.00134)*(hold?1.14:1)
+  const gap=.182-(bpm-64)*.00048
+  for(const [t,k,f] of [[0,1,101],[gap,.68,126]]){
+   emit('sine',f,39,.27,strength*k,bodySound,t,.016)
+   emit('sine',f*1.83,73,.115,strength*k*.34,bodySound,t+.007,.012)
+   emit('air',390,94,.185,strength*k*1.24,bodySound,t,.02,.65)
+  }
  }
  function step(v,metal,at=0){
   footSide*=-1
@@ -868,14 +992,19 @@ function createEffects(ctx){
   emit('air',metal?3700:1850,850,.26,.17*v,p,at+.063,.018)
   if(metal)emit('sine',312*k,305*k,.44,.043*v,p,at+.02)
  }
- function stalker(v,p,visible,at=0){
-  emit('triangle',86+Math.random()*12,36,.47,v,p,at,.022)
-  emit('air',visible?590:235,115,.56,v*2,p,at)
-  emit('air',visible?1950:680,410,.67,v*.68,p,at+.09,.118)
+ function stalker(){
+  const k=.89+Math.random()*.22
+  emit('sine',111*k,33,.46,.32,creature,0,.017)
+  emit('air',530*k,120,.48,.74,creature,0,.012,.72)
+  emit('air',2140*k,360,.61,.23,creature,.066,.09)
+  emit('air',730*k,178,.32,.26,creature,.18*k,.046)
  }
- function rasp(v,p,at=0){
-  emit('air',1150,240,1.7,v*1.7,p,at,.4,2)
-  for(let f of [72,74.3,148])emit('triangle',f,f*.58,1.84,v*.22,p,at,.39)
+ function rasp(){
+  const k=.9+Math.random()*.2
+  emit('air',470,1860,1.04,.41,creature,0,.23,1.8)
+  emit('air',1640,195,1.47,.55,creature,.32,.21,1.2)
+  for(const f of [67,70,136])emit('triangle',f*k,f*.56,1.52,.057,creature,.16,.27)
+  for(let i=0;i<7;i++)emit('air',950*k,250,.18,.22/(1+i*.14),creature,.58+i*.061+i*i*.003,.024)
  }
  function metal(p,v,at=0){
   for(let [i,f] of [732,1228,1925].entries())emit('sine',f,f*.984,.94-i*.18,v*.085/(1+i),p,at,.002)
@@ -910,32 +1039,113 @@ function createEffects(ctx){
    case 'ring':
     for(let [i,f] of [740,988,740,988].entries())emit('sine',f,f,.33,.074,.36,at+.17*i)
     break
-   case 'drip':
-    emit('sine',820,1930,.18,.039,p,at)
-    emit('sine',1320,1610,.31,.023,p,at+.12);break
+   case 'drip':{
+    const f=690+Math.random()*265
+    emit('sine',f,f*2.28,.19,.042,p,at)
+    emit('air',3400,1200,.16,.09,p,at+.024)
+    emit('sine',f*1.57,f*1.91,.29,.019,p,at+.17);break
+   }
    case 'pipe':
     emit('air',390,85,1.86,.4,p,at,.15,2)
     emit('sine',193,165,1.55,.046,p,at,.08);metal(p,.23,at+.83);break
+   case 'vent':
+    emit('air',430,120,3.6,.21,p,at,.77,.6)
+    emit('air',1800,780,1.9,.049,p,at+.16,.51);break
+   case 'relay':
+    for(const t of [0,.09,.84]){
+     emit('air',2250,640,.095,.14,p,at+t,.002)
+     emit('sine',520,217,.15,.025,p,at+t+.01)
+    }break
+   case 'creak':
+    for(const f of [386,397,779])emit('sine',f,f*.75,1.45,.013,p,at,.37)
+    emit('air',870,215,1.86,.15,p,at,.34,2);break
+   case 'gust':
+    emit('air',420,145,4,.21,p,at,.91)
+    emit('air',920,380,3,.09,-p,at+.72,.73);break
    case 'motor':
     for(let i=0;i<4;i++)emit('air',340,81,.53,.68,0,at+i*.17)
     emit('triangle',37,107,2.8,.17,0,at+.44,.56);break
   }
  }
- function update(d,hold){
+ // Low air resonance, reflection time, and incidental sounds for each floor.
+ const rooms=[
+  [121,.081,['drip','pipe','vent']],
+  [212,.152,['creak','relay','vent']],
+  [294,.096,['relay','vent','pipe']],
+  [155,.124,['creak','drip','pipe']],
+  [241,.069,['relay','creak','pipe']],
+  [372,.043,['gust','vent']]
+ ]
+ // Early reflections and a diffuse stereo tail, built only on floor changes.
+ let reverb
+ function roomResponse(size){
+  if(reverb){wallFilter.disconnect();reverb.disconnect();reverb=null}
+  if(stage===5)return
+  const length=Math.min(Math.floor(ctx.sampleRate*size*9),samples.length>>1)
+  const ir=ctx.createBuffer(2,length,ctx.sampleRate)
+  for(let ch=0;ch<2;ch++){
+   const data=ir.getChannelData(ch),start=Math.floor(ctx.sampleRate*size*(.23+ch*.06))
+   for(let i=start;i<length;i++){
+    data[i]=samples[i+ch*length]*.005*Math.exp(-6*(i-start)/length)
+   }
+   data[start]+=.11;data[Math.floor(start*2.7)]-=.073
+  }
+  reverb=ctx.createConvolver()
+  reverb.normalize=false;reverb.buffer=ir
+  wallFilter.connect(reverb).connect(output)
+ }
+ function reset(){
+  const now=ctx.currentTime
+  for(const src of voices)src.stop(now)
+  voices.clear()
+  for(const param of [range.gain,lungs.gain,...draft.map(x=>x.gain)]){
+   param.cancelScheduledValues(now);param.setValueAtTime(0,now)
+  }
+  roomResponse(rooms[stage][1])
+  footSide=1;ambience=2+Math.random()*5;growl=1.8+Math.random()*2.5
+  phase=rotorAt=nextMix=0;previousHold=false;lastRoomSound=null
+ }
+ reset()
+ function update(d,hold,dt){
+  const now=ctx.currentTime,live=awake()&&d<26
+  const [base,,sounds]=rooms[stage]
+  hold=!!hold&&exhaust<=0
   if(hold!==previousHold){
-   emit('air',hold?750:1470,hold?1800:370,hold?.22:.68,hold?.19:.26,0,0,.07)
-   previousHold=hold
+   if(exhaust<=0)emit('air',hold?750:1470,hold?1800:370,hold?.22:.68,hold?.19:.26,bodySound,0,.07)
+   previousHold=hold;phase=hold?0:Math.PI;nextMix=0
+  }
+  if(!hold)phase+=dt*(1.35+(hp-64)*.024+(exhaust>0?1.25:0))
+  if(now>=nextMix){
+   nextMix=now+.033
+   const inhale=Math.sin(phase),effort=exhaust>0?.42:.049+(hp-64)*.00128
+   lungs.freq.setTargetAtTime(790+310*inhale,now,.08)
+   lungs.gain.setTargetAtTime(hold?0:effort*(.1+.9*Math.abs(inhale)),now,hold?.016:.044)
+   for(const [i,layer] of draft.entries()){
+    const drift=Math.sin(time*(i?.39:.57)+i*2.5)
+    layer.freq.setTargetAtTime(base*(1+.48*i+.21*drift),now,.48)
+    layer.gain.setTargetAtTime((stage===5?.096:.053)*(1+.36*drift)*(hold?.7:1),now,.33)
+   }
+   // Project the source onto camera right and back, including sustained sounds.
+   if(live){
+    const x=(enemy.x-player.x)/Math.max(.1,d),z=(enemy.z-player.z)/Math.max(.1,d)
+    const side=x*Math.cos(yaw)-z*Math.sin(yaw),back=x*Math.sin(yaw)+z*Math.cos(yaw)
+    const open=clear(player,enemy)
+    const cutoff=open?(7400-184*d)*(1-.68*Math.max(0,back)):480
+    bearing.pan.setTargetAtTime(Math.max(-.94,Math.min(.94,side)),now,.032)
+    creature.frequency.setTargetAtTime(cutoff,now,.05)
+    const v=(1-d/26)/(1+.056*d)*(open?1:.53)
+    range.gain.setTargetAtTime(v,now,.036)
+   }else range.gain.setTargetAtTime(0,now,.024)
   }
   if(time>ambience){
-   ambience=time+5+Math.random()*8
-   const p=Math.random()*1.8-.9
-   if(stage===5)emit('air',420,145,4,.18,p,0,.91)
-   else event(Math.random()<.55?'pipe':'drip',p)
+   ambience=time+5+Math.random()*9
+   const choices=sounds.filter(name=>name!==lastRoomSound)
+   lastRoomSound=choices[Math.floor(Math.random()*choices.length)]
+   event(lastRoomSound,Math.random()*1.8-.9)
   }
-  if(awake()&&d<13&&time>growl){
+  if(live&&d<13&&time>growl){
    growl=time+(alert>=3?2.7:5)+Math.random()*2
-   const p=((enemy.x-player.x)*Math.cos(yaw)-(enemy.z-player.z)*Math.sin(yaw))/Math.max(.1,d)
-   rasp((1-d/15)*(clear(player,enemy)?.32:.14),p)
+   rasp()
   }
   if(stage===5&&progress&&ctx.currentTime>=rotorAt){
    rotorAt=ctx.currentTime+.5
@@ -944,11 +1154,18 @@ function createEffects(ctx){
    emit('air',285,170,.95,.32*v,.14,0,.19)
   }
  }
- return {step,stalker,rasp,event,update,reset(){ambience=4;growl=2;rotorAt=0;previousHold=false}}
+ return {step,stalker,rasp,event,heartbeat,update,reset}
 }
 
 </script><dialog id="patches" aria-labelledby="patchHeading"><header><strong id="patchHeading">PULSE　/　패치노트</strong><form method="dialog"><button autofocus>닫기　×</button></form></header><div id="history" tabindex="0"></div></dialog><script>
 const patches=[
+ {version:'0.1.2',date:'2026.12.15',title:'모바일 조작 및 사운드 업데이트',changes:[
+ '휴대폰을 가로로 돌려 플레이할 수 있습니다. 왼쪽 스틱을 살짝 밀면 살금걷고, 끝까지 밀면 달립니다. 오른쪽 화면을 드래그해 시점을 돌리세요.',
+ '버튼을 길게 눌러 숨을 참을 수 있습니다. 오른쪽 위 도구 메뉴에서 안내도와 소지품을 확인하고 전화, 음악, 그래픽 설정을 바꿀 수 있습니다.',
+ '감염체의 발소리와 숨소리가 거리와 방향에 따라 달라집니다. 벽 너머에서는 소리가 먹먹해집니다.',
+ '심장 박동과 호흡을 다듬고, 구역마다 다른 환경음과 실내 울림을 더했습니다.',
+ '캐비닛에 숨었을 때 복도와 감염체의 윤곽이 더 잘 보이도록 어두운 부분을 밝히고 가장자리 그림자를 줄였습니다.'
+ ]},
  {version:'0.1.1',date:'2026.12.15',title:'비주얼 업데이트',changes:[
  '감염체의 얼굴과 체형을 새로 만들었습니다. 멈춰 서면 소리를 듣듯 고개를 기울이고, 추격할 때는 두 발로 달려옵니다.',
  '손전등 빛줄기가 안개 속에 드러나고, 비상등이 깜빡일 때 주변 밝기도 함께 변합니다.',
@@ -996,9 +1213,14 @@ else{
 'use strict'
 const T=THREE,$=id=>document.getElementById(id),R=new T.WebGLRenderer({antialias:true}),cam=new T.PerspectiveCamera(73,1,.04,75)
 document.body.prepend(R.domElement)
-let economy=false,scale=1,sampleMs=0,samples=0,slowFrames=0,nextHud=0,lastStats='',labels=[]
+const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&!matchMedia('(any-pointer:fine)').matches
+document.documentElement.classList.toggle('touch',mobile)
+const touch={f:0,r:0,speed:0,hold:false}
+let economy=mobile,scale=1,sampleMs=0,samples=0,slowFrames=0,nextHud=0,lastStats='',labels=[]
 function resize(){
- const ratio=Math.min(economy?.72:1,Math.sqrt((economy?921600:2073600)/(innerWidth*innerHeight)))*scale
+ const ceiling=economy?(mobile?1:.72):1
+ const budget=economy?(mobile?480000:921600):2073600
+ const ratio=Math.min(ceiling,Math.sqrt(budget/(innerWidth*innerHeight)))*scale
  R.setDrawingBufferSize(innerWidth,innerHeight,ratio)
  R.domElement.style.width='100vw';R.domElement.style.height='100vh'
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
@@ -1235,36 +1457,37 @@ function load(n){
  resetHunt();atmosphere(roof);bake();creature()
  yaw=pitch=time=step=progress=wait=alert=linger=beat=foot=exhaust=sedated=flash=0
  hidden=aim=null;hp=84;air=100;nextCall=17;dead=false;bag.lamp=true;$('phone').hidden=true
- say(['구조팀  /  들리십니까? 옥상으로 올라오세요.\nM으로 안내도를 확인하세요.','로비가 봉쇄됐다. 안내 데스크를 찾아야 한다.','서버 자료를 챙길 기회는 지금뿐이다.','병실에 남겨진 기록이 있을지도 모른다.','통신실에서 구조팀과 다시 연결하자.','호출 장치에 전력이 없다.'][n],6)
+ say(['구조팀  /  들리십니까? 옥상으로 올라오세요.\n'+(mobile?'오른쪽 위 도구에서 안내도를 여세요.':'M으로 안내도를 확인하세요.'),'로비가 봉쇄됐다. 안내 데스크를 찾아야 한다.','서버 자료를 챙길 기회는 지금뿐이다.','병실에 남겨진 기록이 있을지도 모른다.','통신실에서 구조팀과 다시 연결하자.','호출 장치에 전력이 없다.'][n],6)
 }
-let audio,breath,until=0
+let audio,mix,until=0
 function sound(){
  if(audio){audio.resume();return}
  audio=new AudioContext()
- let buf=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),data=buf.getChannelData(0)
- for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
- let source=audio.createBufferSource(),filter=audio.createBiquadFilter()
- source.buffer=buf;source.loop=true;filter.type='bandpass';filter.frequency.value=680
- breath=audio.createGain();breath.gain.value=0;source.connect(filter).connect(breath).connect(audio.destination);source.start()
- music=createScore(audio);fx=createEffects(audio)
+ mix=audio.createDynamicsCompressor()
+ mix.threshold.value=-10;mix.knee.value=8;mix.ratio.value=8
+ mix.attack.value=.003;mix.release.value=.23;mix.connect(audio.destination)
+ music=createScore(audio,mix);fx=createEffects(audio,mix)
 }
 function tone(f,d=.17,v=.14,type='sine',delay=0,pan=0){
  if(!audio||v<=0)return
  let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay
  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.62,t+d)
  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+d)
- o.connect(g);if(pan){let node=audio.createStereoPanner();node.pan.value=pan;g.connect(node).connect(audio.destination)}else g.connect(audio.destination);o.start(t);o.stop(t+d)
+ o.connect(g);if(pan){let node=audio.createStereoPanner();node.pan.value=pan;g.connect(node).connect(mix)}else g.connect(mix);o.start(t);o.stop(t+d)
 }
 function say(s,d=4){$('msg').textContent=s;until=time+d}
 function panel(tag,title,desc,options){
+ if(mobile)resetTouch()
  active=false;document.exitPointerLock?.();audio?.suspend();$('panel').hidden=false;$('hud').hidden=true
+ $('touchGuide').hidden=title!=='PULSE'&&title!=='PAUSE'
  $('tag').textContent=tag;$('title').textContent=title;$('desc').textContent=desc;$('buttons').replaceChildren()
  for(let [label,fn] of options){let b=document.createElement('button');b.textContent=label;b.onclick=fn;$('buttons').append(b)}
 }
 function resume(){
  menu=false;active=true;sound();$('panel').hidden=true;$('hud').hidden=false
  for(let k in keys)keys[k]=false
- R.domElement.requestPointerLock?.()?.catch(()=>{})
+ if(mobile)resetTouch()
+ else R.domElement.requestPointerLock?.()?.catch(()=>{})
 }
 function start(n){
  checkpoint=structuredClone(bag);load(n);resume()
@@ -1332,8 +1555,10 @@ function tick(dt){
  else if(wait<10&&wait+dt>=10){flash=.6;say('기억  /  “선생님, 저 살고 싶어요.”');hp+=23}}
  yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2.1
  let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0)
- let move=!hidden&&(f||r),slow=keys.KeyC,run=move&&!slow&&(keys.ShiftLeft||keys.ShiftRight)
- let hold=keys.Space&&!run&&exhaust<=0&&air>0
+ if(touch.speed){f=touch.f;r=touch.r}
+ let move=!hidden&&(f||r),slow=touch.speed?touch.speed===1:keys.KeyC
+ let run=move&&!slow&&(touch.speed?touch.speed===3:keys.ShiftLeft||keys.ShiftRight)
+ let hold=(keys.Space||touch.hold)&&!run&&exhaust<=0&&air>0
  air=Math.min(100,air+dt*(hold?-14:9))
  if(air<=0){air=0;fx.event('gasp');exhaust=5;hp+=26;noise(12);say('숨이 터져 나왔다!')}
  exhaust-=dt;sedated-=dt
@@ -1346,31 +1571,28 @@ function tick(dt){
  step+=dt*(run?13:slow?5:8)
  if(foot<=time){foot=time+(run?.32:slow?.85:.55);fx.step(slow?.21:run?1.25:.8,stage===5);noise(run?15:slow?1.2:5)}
  }
- if(beat<=time){
- beat=time+60/hp;tone(73,.18,hp/600);tone(58,.18,hp/820,'sine',.155)
- 
- }
- breath.gain.value=hold?0:(exhaust>0?.47:.045+(hp-64)*.002)*(.58+.42*Math.sin(time*hp/38))
+ if(beat<=time){beat=time+60/hp;fx.heartbeat(hp,hold&&exhaust<=0)}
  if(bag.battery>0){
  bag.battery=Math.max(0,bag.battery-dt*((bag.lamp?.12:0)+($('phone').hidden?0:.21)))
  if(!bag.battery){bag.lamp=false;$('phone').hidden=true}
  if(time>nextCall&&awake()){nextCall=time+35
- if(bag.ring!==2){noise(bag.ring?11:100);fx.event(bag.ring?'buzz':'ring');say('수신 전화  /  '+(bag.ring?'진동':'벨소리')+'　 V 무음 전환')}}
+ if(bag.ring!==2){noise(bag.ring?11:100);fx.event(bag.ring?'buzz':'ring');say('수신 전화  /  '+(bag.ring?'진동':'벨소리')+(mobile?'　도구에서 무음 전환':'　 V 무음 전환'))}}
  }
  hunt(dt,d,hold)
- if(active){music.pump(awake()?d:100,alert);fx.update(d,hold)}
+ if(active){music.pump(awake()?d:100,alert);fx.update(dist(player,enemy),hold,dt)}
  if(time>=nextHud){
  nextHud=time+.08
  if(time>until&&$('msg').textContent)$('msg').textContent=''
  let p=nearby()
- $('hint').textContent=hidden?'E  나오기　·　Space  숨 참기':p?'E　'+p.label+(p.k==='H'?'에 숨기':''):''
+ if(mobile)updateTouch(p,hold,run)
+ else $('hint').textContent=hidden?'E  나오기　·　Space  숨 참기':p?'E　'+p.label+(p.k==='H'?'에 숨기':''):''
  $('zone').textContent=['B1','1F','2F','3F','4F','RF'][stage]+'　/　'+floors[stage]
- $('goal').textContent=wait>0?'착륙까지 '+Math.ceil(wait)+'초':target().label+' '+(target().k==='X'?'이동':'조사')+'　 ·　M 지도'
- $('mode').textContent=['벨소리','진동','무음'][bag.ring]+'　▰ '+Math.ceil(bag.battery)+'%　'+(bag.lamp?'☀':'')
- let stats='<b style="color:'+(hp>128?'#ff6058':'#a2ebdd')+'">♥ '+(bag.band?round(hp)+' BPM':hp>128?'위험':hp>95?'긴장':'안정')+'　 O₂ '+round(air)+'%　 '+(hold?'숨 참는 중':exhaust>0?'과호흡':'')+'</b><br><br>Q 유인 '+bag.decoys+'　 1 진정제 '+bag.med+'　 '+['','기척','조사 중','추적 중','발각!'][alert]
+ $('goal').textContent=wait>0?'착륙까지 '+Math.ceil(wait)+'초':target().label+' '+(target().k==='X'?'이동':'조사')+(mobile?'':'　 ·　M 지도')
+ $('mode').textContent=['벨소리','진동','무음'][bag.ring]+'　▰ '+Math.ceil(bag.battery)+'%'+(mobile?'':'　'+(bag.lamp?'☀':''))
+ let stats='<b style="color:'+(hp>128?'#ff6058':'#a2ebdd')+'">♥ '+(bag.band?round(hp)+' BPM':hp>128?'위험':hp>95?'긴장':'안정')+'　 O₂ '+round(air)+'%　 '+(hold?'숨 참는 중':exhaust>0?'과호흡':'')+'</b>'+(mobile?'':'<br><br>Q 유인 '+bag.decoys+'　 1 진정제 '+bag.med)+'　'+['','기척','조사 중','추적 중','발각!'][alert]
  if(stats!==lastStats)$('stats').innerHTML=lastStats=stats
  $('msg').style.left=$('phone').hidden?'50%':'32%';$('msg').style.maxWidth=$('phone').hidden?'75%':'54%';if(!$('phone').hidden)map()
- $('lens').style.boxShadow='inset 0 0 '+(hidden?'32vw 15vw #000':round(hp/6)+'vw '+(hp>130?'#760000a6':'#0006'))
+ $('lens').style.boxShadow='inset 0 0 '+(hidden?'22vmin 4vmin #000d':round(hp/6)+'vw '+(hp>130?'#760000a6':'#0006'))
  }
  flash=Math.max(0,flash-dt)
  $('lens').style.backgroundColor=flash?'#ffede855':'transparent'
@@ -1386,7 +1608,10 @@ onkeydown=e=>{
  if(!active)return
  keys[e.code]=true
  if(e.repeat)return
- switch(e.code){
+ action(e.code)
+}
+function action(code){
+ switch(code){
  case 'KeyB':cycleMusic();break
  case 'KeyP':
  economy=!economy;scale=1;sampleMs=samples=slowFrames=0;resize()
@@ -1404,17 +1629,128 @@ onkeydown=e=>{
  }break
  }}
 onkeyup=e=>keys[e.code]=false
-onmousemove=e=>{if(active&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.0023;pitch=Math.max(-1.28,Math.min(1.28,pitch-e.movementY*.0023))}}
+onmousemove=e=>{if(!mobile&&active&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.0023;pitch=Math.max(-1.28,Math.min(1.28,pitch-e.movementY*.0023))}}
 onblur=pause
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active)pause()}
-R.domElement.onclick=()=>{if(active&&!document.pointerLockElement)R.domElement.requestPointerLock?.()}
+document.onpointerlockchange=()=>{if(!mobile&&!document.pointerLockElement&&active)pause()}
+R.domElement.onclick=()=>{if(!mobile&&active&&!document.pointerLockElement)R.domElement.requestPointerLock?.()}
+// Touch pointers own their actions independently so releasing a thumb never stops the other.
+const fingers=new Map(),stick=$('stick'),toolButtons=[...$('tools').children]
+function openTools(open){
+ $('hud').classList.toggle('tools-open',open)
+ $('tools').hidden=!open;$('actions').hidden=open
+ $('toolsBtn').setAttribute('aria-expanded',open)
+ if(open)updateTools()
+}
+function updateTools(){
+ const info={
+  KeyM:[bag.battery?'지도 · 기록':'배터리 없음',!bag.battery],
+  KeyV:[['벨소리','진동','무음'][bag.ring]],
+  KeyQ:[bag.decoys+'개',!bag.decoys||!!hidden],
+  Digit1:[bag.med+'개',!bag.med],
+  KeyB:[['기본','작게','끔'][musicSetting]],
+  KeyP:[economy?'성능 우선':'자동']
+ }
+ for(const button of toolButtons){
+  const [label,disabled]=info[button.dataset.key]
+  if(button.lastChild.textContent!==label)button.lastChild.textContent=label
+  button.disabled=!!disabled
+ }
+}
+function updateTouch(p,hold,run){
+ $('hint').textContent=hidden?'은신 중':p?p.label:''
+ const use=$('useBtn'),label=hidden?'나오기':p?.k==='H'?'숨기':p?.k==='I'?'획득':p?.k==='X'?'이동':'조사'
+ if(use.lastChild.textContent!==label)use.lastChild.textContent=label
+ use.disabled=!hidden&&!p
+ $('lampBtn').disabled=!bag.battery
+ $('lampBtn').setAttribute('aria-pressed',bag.lamp)
+ $('holdBreath').setAttribute('aria-pressed',hold)
+ $('holdBreath').style.opacity=run||exhaust>0?'.48':''
+ if(!$('tools').hidden)updateTools()
+}
+function steer(x,y){
+ const distance=Math.hypot(x,y),length=Math.min(distance,1)
+ const speed=length<.14?0:length<.46?1:length<.86?2:3
+ touch.speed=speed;touch.r=x;touch.f=-y
+ const radius=length*92/(distance||1)
+ stick.firstChild.style.transform='translate('+x*radius+'%,'+y*radius+'%)'
+ stick.lastChild.textContent=['','살금걷기','걷기','달리기'][speed]
+}
+function releaseFinger(e){
+ const finger=fingers.get(e.pointerId)
+ if(!finger)return
+ fingers.delete(e.pointerId)
+ const el=finger.el
+ if(el===stick)steer(0,0)
+ else if(el===$('holdBreath'))touch.hold=false
+ else if(el!==R.domElement){
+  el.classList.remove('pressed')
+  if(e.type!=='pointerup'||!active||el.disabled||!el.contains(document.elementFromPoint(e.clientX,e.clientY)))return
+  if(el===$('toolsBtn'))openTools($('tools').hidden)
+  else{
+   openTools(false);action(el.dataset.key)
+   if(el.dataset.key==='KeyM'&&!$('phone').hidden){$('phone').scrollTop=0;map()}
+  }
+ }
+}
+function resetTouch(){
+ for(const [id,{el}] of fingers){
+  if(el.hasPointerCapture(id))el.releasePointerCapture(id)
+  el.classList.remove('pressed')
+ }
+ fingers.clear();steer(0,0);touch.hold=false;openTools(false)
+}
+function setupTouch(){
+ const screen=R.domElement
+ function press(e){
+  if(!active||e.button!==0)return
+  const el=e.currentTarget
+  if([...fingers.values()].some(f=>f.el===el))return
+  if(el===screen&&!$('tools').hidden){openTools(false);return}
+  if(el===screen&&e.clientX<innerWidth*.36)return
+  if(el===$('toolsBtn')&&touch.hold)return
+  e.preventDefault()
+  el.setPointerCapture(e.pointerId)
+  const f={el,x:e.clientX,y:e.clientY}
+  fingers.set(e.pointerId,f)
+  if(el===stick){
+   const b=stick.getBoundingClientRect()
+   f.x=b.left+b.width/2;f.y=b.top+b.height/2;f.radius=b.width/2
+   steer((e.clientX-f.x)/f.radius,(e.clientY-f.y)/f.radius)
+  }else if(el===$('holdBreath'))touch.hold=true
+  else if(el!==screen)el.classList.add('pressed')
+ }
+ for(const el of [screen,stick,...$('touchPad').querySelectorAll('button'),$('closeMap')]){
+  // A control can reveal a different button under the finger before a synthetic click.
+  el.addEventListener('touchstart',e=>e.preventDefault(),{passive:false})
+  el.onpointerdown=press
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=releaseFinger
+  el.oncontextmenu=e=>e.preventDefault()
+ }
+ addEventListener('pointermove',e=>{
+  const f=fingers.get(e.pointerId)
+  if(!f||!active)return
+  const dx=e.clientX-f.x,dy=e.clientY-f.y
+  if(f.el===stick)steer(dx/f.radius,dy/f.radius)
+  if(f.el===screen){
+   const sensitivity=2.35/innerHeight
+   yaw-=dx*sensitivity;pitch=Math.max(-1.28,Math.min(1.28,pitch-dy*sensitivity))
+   f.x=e.clientX;f.y=e.clientY
+  }
+ })
+ matchMedia('(orientation:portrait)').addEventListener('change',e=>{
+  resetTouch()
+  if(e.matches)pause()
+ })
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+}
+if(mobile)setupTouch()
 setupGraphics();setupGlow();bag={};load(0)
 panel('CLINICAL TRIAL CENTER    /    B1','PULSE','뛰면 들킨다. 멈추면 따라잡힌다.\n심장 소리를 숨기고 옥상 헬기장까지 살아서 올라가세요.',[['실험실에서 깨어나기　 →',fresh]])
 let prev=performance.now()
 function render(now){
  adapt(now-prev)
  let dt=Math.min(.08,(now-prev)/1000);prev=now;clock+=dt
- if(!active&&!menu){requestAnimationFrame(render);return}
+ if((!active&&!menu)||(mobile&&innerHeight>=innerWidth)){requestAnimationFrame(render);return}
  if(active)tick(dt)
  if(menu){
  cam.position.set(5.275*cell,1.703+Math.sin(clock)*.016,4.025*cell);cam.rotation.set(-.036,-1.224,0,'YXZ')
