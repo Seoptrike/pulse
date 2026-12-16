@@ -1997,7 +1997,7 @@ function slide(g,open,fast=false,actor=true){
 }
 function passDoor(x,z,sprint){
  for(const g of gates)if(g.f<1&&atGate(g,x,z,.25)){
-  if(sprint&&!g.locked&&g.to!==1)slide(g,true,true)
+  if(!g.locked&&g.to!==1&&(sprint||winded&&wantsSprint()))slide(g,true,sprint)
   if(Math.abs(g.dx?z-g.z:x-g.x)+.25>g.f*1.3)return false
  }
  return true
@@ -2017,7 +2017,7 @@ function useDoor(g){
  if(g.locked){
   if(g.pin&&canUsePin())openPin(g)
   else say(g.pin?(stage===1?bag.radio?'무전으로 보안실 임시 번호를 받아야 한다.':'로비의 비상 무전기를 찾아야 한다.':'주 실험실 기록과 책임자 집무실 공문을 대조하자.'):stage===4?'착륙 승인 대기 중.':stage===1?'보안실 단말에서 창고 잠금을 해제한다.':g.lock+' 열쇠가 필요하다.',2.4)
- }else slide(g,g.to!==1,keys.ShiftLeft||keys.ShiftRight||touch.speed===3)
+ }else slide(g,g.to!==1,wantsSprint()&&canSprint())
 }
 function sourcePan(p){
  return Math.max(-1,Math.min(1,((p.x-player.x)*Math.cos(yaw)-(p.z-player.z)*Math.sin(yaw))/Math.max(1,dist(p,player))))
@@ -4952,10 +4952,11 @@ const pos=i=>({x:i%stride*unit,z:Math.floor(i/stride)*unit})
 let nav,memory,route,inspect,focus,stalk=0,scare=0
 let lockerInspection=0,witness=null,inspected=null
 let patrolStops,recentStops,backtrack,listenAt
+let pulseUntil=0
 const spawnHistory=new Map()
-function reachable(){
+function distanceSteps(start){
  // Measure routes on the same grid used for pursuit, including furniture.
- const steps=parentNode.fill(-1),start=nodeAt(player)
+ const steps=parentNode.fill(-1)
  steps[start]=0;frontier[0]=start
  let tail=1
  for(let head=0;head<tail;head++){
@@ -4968,27 +4969,75 @@ function reachable(){
    }
   }
  }
- // A gap between chairs can fit one sample without a way in. Exclude
- // isolated samples before selecting spawns, patrols or interaction points.
- for(let i=0;i<nav.length;i++)if(steps[i]<0)nav[i]=0
  return steps
 }
-function chooseSpawn(){
- const steps=reachable()
- const first=points.find(p=>p.k==='1'),candidates=[]
+function reachable(){
+ const steps=distanceSteps(nodeAt(player))
+ // An isolated sample between chairs must not become a spawn or waypoint.
+ for(let i=0;i<nav.length;i++)if(steps[i]<0)nav[i]=0
+}
+const patrolSpeed=()=>1.27+stage*.06
+// Estimate the first possible meeting on a normal walk. Only the initial
+// position uses this projection. No patrol receives the player's route.
+function spawnOptions(){
+ const goal=target()
+ const entrances=gates.filter(g=>g.room.k===goal.k||g.other?.k===goal.k)
+ const candidates=[]
  grid.forEach((row,j)=>[...row].forEach((tile,i)=>{
   if(tile!=='.'&&tile!=='G')return
-  const p={x:i*cell,z:j*cell}
-  if(!nav[nodeAt(p)]||dist(player,p)<15||steps[nodeAt(p)]*unit<18||dist(first,p)<7)return
-  // Check the shoulders as well as the centre at corridor corners.
+  // Keep the capsule off a sliding door even if it starts open.
+  const gate=gates.find(g=>g.i===i&&g.j===j)
+  const p=gate?{x:gate.x+gate.dx*cell/2,z:gate.z+gate.dz*cell/2}:{x:i*cell,z:j*cell}
+  if(!nav[nodeAt(p)]||dist(player,p)<18)return
+  if(dist(goal,p)<7||entrances.some(g=>dist(g,p)<6))return
   for(const side of [-.55,0,.55]){
    if(clear(player,{x:p.x+side,z:p.z})||clear(player,{x:p.x,z:p.z+side}))return
   }
-  candidates.push(p)
+  candidates.push({p,eta:Infinity,offset:Infinity})
  }))
+ if(stage===5)return candidates
+ const path=[]
+ buildRoute(player,goal,path)
+ let from=player,walked=0
+ const samples=[]
+ for(const to of path.reverse()){
+  const span=dist(from,to)
+  // Sample the actual corridor at one second intervals.
+  while((samples.length+1)*walkSpeed<=walked+span&&span>0){
+   const t=((samples.length+1)*walkSpeed-walked)/span
+   samples.push(nearest({x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t}))
+  }
+  walked+=span;from=to
+ }
+ const latest=Math.min(16,Math.floor(walked/walkSpeed*.85))
+ for(let second=1;second<=latest;second++){
+  const cellId=samples[second-1]
+  if(cellId==null||cellId<0)continue
+  const field=distanceSteps(cellId)
+  for(const c of candidates){
+   const d=field[nodeAt(c.p)]*unit
+   c.offset=Math.min(c.offset,d)
+   if(d<=5+second*patrolSpeed()&&c.eta===Infinity)c.eta=second
+  }
+ }
+ // Keep a way around the creature. Prefer a side approach to a choke point.
+ const timed=candidates.filter(c=>c.eta>=6&&c.eta<=latest&&c.offset>=4)
+ // A one-exit room funnels every random patrol through the same doorway.
+ const varied=timed.filter(({p,offset})=>{
+  if(offset<9||offset>14)return false
+  const i=round(p.x/cell),j=round(p.z/cell)
+  if([grid[j][i-1],grid[j][i+1],grid[j-1]?.[i],grid[j+1]?.[i]].filter(v=>v==='.').length<2)return false
+  const room=rooms.find(r=>i>=r.a&&i<=r.c&&j>=r.b&&j<=r.d)
+  return !room||gates.filter(g=>g.room===room||g.other===room).length!==1
+ })
+ if(varied.length>=4)return varied
+ return timed.length?timed:candidates
+}
+function chooseSpawn(){
+ const candidates=spawnOptions().map(c=>c.p)
  const recent=spawnHistory.get(stage)||[]
  const fresh=candidates.filter(p=>recent.every(q=>dist(p,q)>=5))
- const pool=fresh.length?fresh:candidates.filter(p=>!recent.length||dist(p,recent[0])>0)
+ const pool=fresh.length?fresh:candidates.filter(p=>candidates.length===1||!recent.length||dist(p,recent[0])>0)
  if(!pool.length)throw Error('No safe spawn on floor '+stage)
  const chosen=pool[Math.floor(Math.random()*pool.length)]
  spawnHistory.set(stage,[chosen,...recent.slice(0,2)])
@@ -4996,6 +5045,7 @@ function chooseSpawn(){
 }
 function resetHunt(){
  lockerInspection=0;witness=inspected=null
+ pulseUntil=0
  unit=cell/8;memory=new Map();route=[];inspect=focus=0
  rebuildNavigation()
  enemy=chooseSpawn()
@@ -5114,9 +5164,26 @@ function carries(source,radius){
  const factor=!clear(enemy,source)?.38:occluded(enemy,source)?.69:1
  return dist(enemy,source)<=radius*factor
 }
+// A beat supplies a last heard position, never a view through cover.
+function pulseReach(hold){
+ const heart=1.4+Math.max(0,hp-105)*.075+Math.max(0,hp-130)*.08
+ const breath=hold?0:Math.max(0,hp-100)*.026
+ return heart+breath
+}
+function listenForPulse(hold){
+ if(hp<=100||hidden&&hp<=105||!carries(player,pulseReach(hold)))return
+ const intense=hp>=150
+ pulseUntil=Math.max(pulseUntil,time+(intense?6:hp>130?4:2))
+ linger=0;backtrack=null
+ lockerInspection=0
+ // Fresh sound sustains pursuit after turning a corner. Once the player
+ // goes quiet, only the last point and a finite local search remain.
+ if(alert===4)focus=Math.max(focus,time+1.4)
+ pursue(player,Math.max(alert,intense?3:2))
+}
 function confirm(p){
  if(alert!==4&&time>=scare){
-  scare=time+between(10,17);flash=.28;hp=Math.min(185,hp+8)
+  scare=time+between(10,17);flash=.28;setPulse(hp+8)
   fx.event('detected',sourcePan(enemy))
  }
  linger=inspect=lockerInspection=0;focus=time+2.2;pursue(p,4)
@@ -5194,11 +5261,12 @@ function caughtNow(d=dist(player,enemy),hold=(keys.Space||touch.hold)&&exhaust<=
  if(detect&&visible&&(heard||exposed||caughtHiding))confirm(player)
  return false
 }
-function hunt(dt,d,hold){
+function hunt(dt,d,hold,heartbeat){
  if(!awake())return
  if(grace>0){grace-=dt;return}
+ if(heartbeat)listenForPulse(hold)
  if(caughtNow(d,hold,true))return
- if(checkShelter())return
+ if(time>=pulseUntil&&checkShelter())return
  if(linger>0){linger-=dt;return}
  if(!alert&&time>listenAt){
   listenAt=time+between(9,25);linger=between(.65,2.3);return
@@ -5208,15 +5276,16 @@ function hunt(dt,d,hold){
  while(route.length&&dist(enemy,route.at(-1))<.001)route.pop()
  if(!route.length){
   if(alert>=3){
-   inspect=2+Math.floor(stage/2)
-   if(Math.random()<.55)backtrack={...enemy}
+   inspect=2+Math.floor(stage/2)+(time<pulseUntil?2:0)
+   if(time>=pulseUntil&&Math.random()<.55)backtrack={...enemy}
   }
   else if(inspect)inspect--
+  if(time<pulseUntil)inspect=Math.max(1,inspect)
   linger=alert?.48:between(.25,1.6)
   aim=null;alert=inspect?2:0;return
  }
  // Spend any distance left at a waypoint on the next segment, even at low FPS.
- const speed=[1.27,1.66,2.32,3.25,4.08][alert]+stage*.06
+ const speed=alert===0?patrolSpeed():[0,1.66,2.32,3.25,4.08][alert]+stage*.06
  const x0=enemy.x,z0=enemy.z
  let budget=dt*speed
  while(budget>0&&route.length){
@@ -5578,10 +5647,11 @@ function createEffects(ctx,output){
    if(exhaust<=0)emit('air',hold?750:1470,hold?1800:370,hold?.22:.68,hold?.19:.26,bodySound,0,.07)
    previousHold=hold;phase=hold?0:Math.PI;nextMix=0
   }
-  if(!hold)phase+=dt*(1.35+.15*Math.sin(time*.79)+(hp-64)*.024+(exhaust>0?1.25:0))
+  const pant=Math.max(0,Math.min(1,(hp-100)/70))
+  if(!hold)phase+=dt*(1.35+.15*Math.sin(time*.79)+(hp-64)*.024+pant*.9+(exhaust>0?1.25:0))
   if(now>=nextMix){
    nextMix=now+.033
-   const inhale=Math.sin(phase),effort=exhaust>0?.33:.027+(hp-64)*.00103
+   const inhale=Math.sin(phase),effort=exhaust>0?.33:.027+(hp-64)*.00103+pant**2*.11
    const envelope=inhale>0?Math.max(0,inhale-.15)**2:Math.max(0,-inhale-.06)*.63
    lungs.freq.setTargetAtTime(1020+490*inhale+64*Math.sin(phase*3),now,.08)
    lungs.gain.setTargetAtTime(hold?0:effort*envelope,now,hold?.016:.044)
@@ -5624,6 +5694,11 @@ function createEffects(ctx,output){
 
 </script><dialog id="patches" aria-labelledby="patchHeading"><header><strong id="patchHeading">PULSE　/　패치노트</strong><form method="dialog"><button autofocus>닫기　×</button></form></header><div id="history" tabindex="0"></div></dialog><script>
 const patches=[
+ {version:'0.17.0',date:'2026.12.16',title:'숨이 차오르면',changes:[
+ '지하부터 4층까지, 첫 목적지로 가는 길을 기준으로 크리처 출현 위치를 조정했습니다. 이후 순찰은 매번 달라집니다.',
+ '심박이 130을 넘으면 달리기가 점점 느려집니다. 170에 이르면 걸어야 합니다. 130까지 낮추면 다시 뛸 수 있습니다.',
+ '심장 소리와 거친 숨이 크리처를 끌어들입니다. 문을 닫고 거리를 벌려 심박을 낮추세요. 숨을 참아도 심장은 계속 뜁니다.'
+ ]},
  {version:'0.16.0',date:'2026.12.16',title:'응답 바랍니다',changes:[
  '비상등 아래에서 바로 시작합니다. 출구를 확인하고, 소리를 이용해 길을 만드세요. 실험 기록은 읽지 않고 지나갈 수 있습니다.',
  '무전기는 V로 켜고 끄며 R로 송신합니다. 터치 화면에서는 무전 버튼을 사용하세요. 은신 중에도 내 목소리와 답신이 들립니다.',
@@ -5957,7 +6032,7 @@ function pinPress(key){
    const wrongField=stage===2&&study.some(row=>row.recovery.replace(':','')===entered)
    entered='';pinScreen(wrongField?'회복 기록은 폐기 대상입니다':'인증 실패 · 경고음 발생',true)
    tone(244,.33,.11,'triangle');tone(196,.25,.1,'triangle',.18)
-   hp=Math.min(185,hp+6);noise(16)
+   setPulse(hp+6);noise(16)
    return
   }
   if(pinGate){
@@ -6731,7 +6806,7 @@ function storyTick(dt){
  if(stage>0&&hidden&&time>nextMemory&&dist(player,enemy)<5&&hp<106){
   nextMemory=time+between(45,100)
   // A flashback alone must not push a hidden player past the detection threshold.
-  if(hp<101)hp=Math.min(101,hp+12)
+  if(hp<101)setPulse(Math.min(101,hp+12))
   playShot('intrusion');return true
  }
  return false
@@ -6754,11 +6829,12 @@ function label(id,text){
 }
 function vitals(hold){
  const exposed=hidden&&hp>105
- const risk=exposed||hp>128?2:hp>95?1:0
- const trend=['안정','긴장','위험'][risk]
+ const risk=exposed||winded||hp>=150?2:hp>100?1:0
+ const trend=hp>=170?'한계':hp>=150?'위험':hp>130?'긴장':hp>100?'상승':'안정'
  const warning=hold&&air<=70
- const state=hold?(air<55?'심박 ↑':warning?'심박 상승 임박':'숨 참는 중'):exhaust>0?'과호흡':sedated>0?'진정 중':''
- label('pulseValue',exposed?'노출 위험':bag.band?round(hp)+' BPM':trend)
+ const state=exhaust>0?'과호흡':winded?'질주 불가':hold?(air<55?'심박 ↑':warning?'심박 상승 임박':'숨 참는 중'):
+  hp>=150?'거친 숨':hp>130?'속도 감소':sedated>0?'진정 중':''
+ label('pulseValue',exposed?'노출 위험':bag.band?Math.floor(hp)+' BPM':trend)
  label('breathValue','O₂ '+round(air)+'%')
  label('condition',state)
  label('pursuit',['','기척','조사 중','추적 중','발각!'][alert])
@@ -7152,6 +7228,27 @@ function adapt(ms){
 onresize=resize;resize()
 const floors=['격리 실험 구역','로비 · 보안실','연구동','임상 병동','관리 · 행정동','옥상 헬기장']
 const cell=2.6,round=Math.round,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),vec=(x,y,z)=>new T.Vector3(x,y,z)
+const walkSpeed=2.58
+let winded=false
+const wantsSprint=()=>touch.speed?touch.speed===3:!!(keys.ShiftLeft||keys.ShiftRight)
+const canSprint=()=>!winded&&hp<170
+function runSpeed(){
+ if(!canSprint())return walkSpeed
+ if(hp<=130)return 5.3
+ return hp<=150?5.3-(hp-130)*.035:4.6-(hp-150)*.06
+}
+function setPulse(value){
+ hp=Math.min(185,Math.max(64,value))
+ // Separate thresholds prevent rapid walk/run toggling at 170.
+ if(hp>=170)winded=true
+ else if(hp<=130)winded=false
+}
+function updatePulse(dt,run,move,slow,hold,d){
+ const effort=run?12:!move?-14:slow?-11:-9
+ const pressure=(d<5&&awake()?3:0)+(alert===4?1:0)
+ const strain=hold&&air<55?18:0
+ setPulse(hp+dt*(effort+pressure+strain-(sedated>0?14:0)))
+}
 let scene,stage,grid,points,player,enemy,body,light,rotor,boxes,active=false,dead=false,air,hp,yaw,pitch,time,step,hidden,exhaust,progress,wait,alert,aim,linger,beat,foot,sedated,flash,checkpoint,bag,clock=0,menu=true
 const keys={},cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,16,12)
 function texture(draw,w=256,h=256){
@@ -7353,7 +7450,7 @@ function load(n){
  })
  if(n===1||n===2||n===4)yaw=Math.PI
  if(n===5)yaw=-.52
- hidden=aim=null;concealmentView();hp=84;air=100;dead=false;bag.lamp=bag.battery>0&&bag.lamp!==false;$('phone').hidden=true
+ hidden=aim=null;concealmentView();setPulse(84);air=100;dead=false;bag.lamp=bag.battery>0&&bag.lamp!==false;$('phone').hidden=true
  closePin(false);resetTension();drawPlan()
  chapterStart(n)
 }
@@ -7441,10 +7538,10 @@ function simulationStep(dt){
  let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0)
  if(touch.speed){f=touch.f;r=touch.r}
  const slow=touch.speed?touch.speed===1:keys.KeyC
- const sprint=!slow&&(touch.speed?touch.speed===3:keys.ShiftLeft||keys.ShiftRight)
+ const sprint=!slow&&wantsSprint()&&canSprint()
  const x0=player.x,z0=player.z
  if(!hidden&&(f||r)){
-  const v=dt*(slow?1.22:sprint?5.3:2.58)*(sedated>0?.78:1)/Math.hypot(f,r)
+  const v=dt*(slow?1.22:sprint?runSpeed():walkSpeed)*(sedated>0?.78:1)/Math.hypot(f,r)
   const x=x0+(r*Math.cos(yaw)-f*Math.sin(yaw))*v,z=z0-(f*Math.cos(yaw)+r*Math.sin(yaw))*v
   if(allowed(x,z0)&&passDoor(x,z0,sprint))player.x=x
   if(allowed(player.x,z)&&passDoor(player.x,z,sprint))player.z=z
@@ -7454,9 +7551,9 @@ function simulationStep(dt){
  d=dist(player,enemy)
  const hold=(keys.Space||touch.hold)&&!run&&exhaust<=0&&air>0
  air=Math.min(100,air+dt*(hold?-14:9))
- if(air<=0){air=0;fx.event('gasp');exhaust=5;hp+=26;noise(12);say('숨이 터져 나왔다!')}
+ if(air<=0){air=0;fx.event('gasp');exhaust=5;setPulse(hp+26);noise(12);say('숨이 터져 나왔다!')}
  exhaust-=dt;sedated-=dt
- hp=Math.max(64,Math.min(185,hp+dt*((run?18:move?-2:-6)+(d<5&&awake()?8:0)+(alert===4?5:0)+(hold&&air<55?18:0)-(sedated>0?14:0))))
+ updatePulse(dt,run,move,slow,hold,d)
  if(move){
   step+=travelled*(run?2.45:slow?4.1:3.1)
   foot-=travelled
@@ -7465,7 +7562,8 @@ function simulationStep(dt){
    fx.step(slow?.21:run?1.25:.8,stage===5);noise(run?15:slow?1.2:5)
   }
  }
- if(beat<=time){
+ const heartbeat=beat<=time
+ if(heartbeat){
   const period=fx.heartbeat(hp,hold&&exhaust<=0)
   beat=Math.max(beat,time-.08)+period
   drawBeat(period)
@@ -7476,7 +7574,7 @@ function simulationStep(dt){
  }
  if(!bag.battery&&(bag.lamp||!$('phone').hidden)){bag.lamp=false;$('phone').hidden=true}
  tension(dt)
- hunt(dt,d,hold)
+ hunt(dt,d,hold,heartbeat)
  if(!active||dist(player,enemy)<.9&&caughtNow(dist(player,enemy),hold)||storyTick(dt))return
  if(active){music.pump(awake()?d:100,alert);fx.update(dist(player,enemy),hold,dt)}
  if(time>=nextHud){
@@ -7644,6 +7742,7 @@ function updateTouch(p,hold,run){
  $('lampBtn').setAttribute('aria-pressed',bag.lamp)
  $('holdBreath').setAttribute('aria-pressed',hold)
  $('holdBreath').style.opacity=run||exhaust>0?'.48':''
+ if(touch.speed===3)stick.lastChild.textContent=canSprint()?'달리기':'걷기'
  if(!$('tools').hidden)updateTools()
 }
 function steer(x,y){
@@ -7652,7 +7751,7 @@ function steer(x,y){
  touch.speed=speed;touch.r=x;touch.f=-y
  const radius=length*92/(distance||1)
  stick.firstChild.style.transform='translate('+x*radius+'%,'+y*radius+'%)'
- stick.lastChild.textContent=['','살금걷기','걷기','달리기'][speed]
+ stick.lastChild.textContent=['','살금걷기','걷기',canSprint()?'달리기':'걷기'][speed]
 }
 function releaseFinger(e){
  const finger=fingers.get(e.pointerId)
